@@ -1,0 +1,137 @@
+---
+title: Request lifecycle
+description: Add guards, pipes, interceptors, and middleware to HTTP requests.
+---
+
+PyNest lets you run reusable code around a route. You can apply a component to one handler, a whole controller, or every route when creating the app. Start with route-level components; use global components for behavior that should be consistent everywhere.
+
+For a typical HTTP request, middleware runs around the request pipeline. Guards decide whether it can proceed, PyNest reads the handler parameters, pipes transform those values, and interceptors wrap the handler. If the route raises an exception, matching exception filters can turn it into a response. The normal result is then serialized and sent back to the client.
+
+## Guards decide whether a request may continue
+
+A guard implements `CanActivate`. Return `True` to allow a request and `False` to deny it. Guards may also raise an HTTP exception.
+
+```python
+from pynest import CanActivate, Controller, Get, UseGuards
+
+
+class HeaderTokenGuard(CanActivate):
+    def can_activate(self, context) -> bool:
+        request = context.switch_to_http().get_request()
+        return request.headers.get("x-demo-token") == "let-me-in"
+
+
+@Controller("/private")
+@UseGuards(HeaderTokenGuard)
+class PrivateController:
+    @Get("/")
+    async def read(self):
+        return {"message": "You are allowed in"}
+```
+
+This is only a small example to show where guard logic goes; a fixed token is not production authentication. PyNest also exports `RolesGuard`, which reads the `roles` metadata and checks `request.state.user.roles`. Your authentication code must set `request.state.user` before the roles guard runs.
+
+```python
+from pynest import Controller, Get, RolesGuard, SetMetadata, UseGuards
+
+
+@Controller("/admin")
+@UseGuards(RolesGuard)
+class AdminController:
+    @Get("/reports")
+    @SetMetadata("roles", ("admin",))
+    async def reports(self):
+        return {"reports": []}
+```
+
+`@Public()` marks a controller or handler as public to route-level guards. Public routes still run global guards, so a global authentication guard must check that marker itself if it should allow public routes through.
+
+## Pipes transform or validate parameter values
+
+A pipe implements `Pipe.transform(value, metadata)`. It receives each resolved handler parameter and returns the value the handler should receive.
+
+```python
+from pynest import Controller, Get, Pipe, Query, UsePipes
+
+
+class StripTextPipe(Pipe):
+    def transform(self, value, metadata):
+        return value.strip() if isinstance(value, str) else value
+
+
+@Controller("/search")
+class SearchController:
+    @Get("/")
+    @UsePipes(StripTextPipe)
+    async def search(self, term: str = Query("term")):
+        return {"term": term}
+```
+
+The `metadata` argument describes the parameter name, annotation, controller, and handler. A pipe can raise an exception when a value is invalid; handle it with an [exception filter](/docs/exception-handling) or FastAPI's error handling.
+
+## Interceptors wrap handler execution
+
+An interceptor implements `Interceptor.intercept(context, next_handler)`. Call and await `next_handler()` to run the remaining pipeline and the route handler. You can inspect or change the result before returning it.
+
+```python
+from pynest import Interceptor
+
+
+class AddMarkerInterceptor(Interceptor):
+    async def intercept(self, context, next_handler):
+        result = await next_handler()
+        if isinstance(result, dict):
+            result["served_by"] = "pynest"
+        return result
+```
+
+Attach it with `@UseInterceptors(AddMarkerInterceptor)` on a route or controller. Interceptors are also used by the built-in cache and file upload features.
+
+## Middleware works with the request and response
+
+Middleware implements `Middleware.use(request, call_next)`. It can inspect the request, call the next handler, and inspect or replace the returned response.
+
+```python
+from pynest import Middleware, Module
+
+
+class TimingMiddleware(Middleware):
+    async def use(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Handled-By"] = "PyNest"
+        return response
+```
+
+Attach it with `@UseMiddleware(TimingMiddleware)`, pass it globally through `middlewares=[TimingMiddleware]` in `create_fastapi_app`, or apply it to matching paths from a module:
+
+```python
+@Module()
+class AppModule:
+    def configure(self, consumer):
+        consumer.apply(TimingMiddleware).for_routes("/users/*")
+```
+
+For the module approach, include `AppModule` in the `modules` passed to `create_fastapi_app`. The route pattern uses `*` as a wildcard.
+
+## Global registration
+
+To apply a component to all registered routes, pass its class list in `main.py`:
+
+```python
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    global_guards=[HeaderTokenGuard],
+    pipes=[StripTextPipe],
+    interceptors=[AddMarkerInterceptor],
+    middlewares=[TimingMiddleware],
+)
+```
+
+Every guard, pipe, interceptor, and middleware must implement its matching PyNest base class. Components can use dependency injection when their dependencies are registered in the relevant module. See [connect features in the app module](/docs/app-setup) for where this setup belongs.
+
+
+## Next steps
+
+- [middleware](/docs/middleware)
+- [guards](/docs/guards)

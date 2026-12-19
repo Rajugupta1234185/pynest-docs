@@ -1,0 +1,41 @@
+---
+title: Command line interface
+description: Create projects and generate PyNest application components.
+---
+
+The `pynest` command is installed with `pynest-framework`.
+
+```bash
+pynest --help
+pynest new my-api
+pynest new my-small-api --template simple
+```
+
+The project name must start with a letter and may contain letters, numbers, hyphens, or underscores. Hyphens are converted to underscores in the Python package name.
+
+## Generate components
+
+```bash
+pynest generate controller users
+pynest generate service users
+pynest generate module users
+pynest generate resource users
+```
+
+The shorthand `pynest g` is also available for component generation. Run `pynest generate --help` for the accepted component names and options for your installed version.
+
+## Generated project
+
+`pynest new` uses the `modular` template by default. It creates `main.py`, a root `app_module.py`, and separate users and products feature packages with their own modules, controllers, and services. Use `--template simple` for a one-file `main.py` starter. Both templates include a test, `pyproject.toml`, `.env.example`, and README. Install dependencies with `pip install -e ".[dev]"`, then start either template with Uvicorn:
+
+```bash
+uvicorn my_api.main:app --reload --app-dir src
+```
+
+Replace `my_api` with the normalized package name for your project.
+
+
+## Next steps
+
+- [project-generation](/docs/project-generation)
+- [generators](/docs/generators)

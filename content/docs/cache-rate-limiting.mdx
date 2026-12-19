@@ -1,0 +1,101 @@
+---
+title: Caching and rate limiting
+description: Set up Redis caching and protect routes with request limits.
+---
+
+## Configure Redis
+
+Caching and distributed rate limiting use Redis. Install the optional dependency:
+
+```bash
+python -m pip install "pynest-framework[redis]"
+```
+
+Create the Redis dynamic module once, then pass it to the feature modules that need the Redis connection. Keep the connection URL in environment configuration in a real application.
+
+```python
+from pynest import CacheModule, Module, RateLimitModule, RedisModule
+
+redis_module = RedisModule.for_root(
+    url="redis://localhost:6379/0",
+    is_global=True,
+)
+cache_module = CacheModule.for_root(
+    imports=(redis_module,),
+    is_global=True,
+)
+rate_limit_module = RateLimitModule.for_root(
+    storage="redis",
+    imports=(redis_module,),
+    is_global=True,
+)
+
+
+@Module(imports=(redis_module, cache_module, rate_limit_module))
+class AppModule:
+    pass
+```
+
+For local experiments, rate limiting can use `storage="memory"` and does not require Redis. Memory counters are separate in each process, so they are not shared between workers.
+
+## Cache route responses
+
+Register `CacheInterceptor` on a route or controller. Add `CacheTTL` to set how long a response is kept and `CacheKey` to group related cache entries under a namespace.
+
+```python
+from pynest import (
+    CacheEvict, CacheInterceptor, CacheKey, CacheTTL,
+    Controller, Get, Post, UseInterceptors,
+)
+
+
+@Controller("/users")
+class UsersController:
+    @Get("/")
+    @UseInterceptors(CacheInterceptor)
+    @CacheKey("users")
+    @CacheTTL(60)
+    async def list_users(self):
+        return [{"id": 1, "name": "Ada"}]
+
+    @Post("/")
+    @UseInterceptors(CacheInterceptor)
+    @CacheEvict("users")
+    async def create_user(self):
+        return {"created": True}
+```
+
+The list response is cached for 60 seconds. A successful create invalidates the `users` namespace so the next list request fetches fresh data. `CacheTTL` accepts seconds as an integer or a `timedelta`. Cache only responses that are safe to share; the cache key includes the route, query, and selected request headers, including authorization and cookies.
+
+`CachePut` forces a GET handler to run and refresh its cached response. `CacheLock` enables a Redis lock lease for a cached GET route so concurrent misses do not all perform the same expensive work. These decorators need both `CacheInterceptor` and a `CacheTTL`.
+
+You can inject `CacheService` directly for application-managed values. It provides `get`, `set`, `delete`, `exists`, `delete_pattern`, `clear`, and lock methods. Values must be JSON serializable.
+
+## Rate limit a route
+
+Configure `RateLimitModule`, then attach `RateLimitGuard` and a `Throttle` policy:
+
+```python
+from pynest import (
+    Controller, Get, RateLimitGuard, Throttle, UseGuards,
+)
+
+
+@Controller("/login")
+class LoginController:
+    @Get("/")
+    @UseGuards(RateLimitGuard)
+    @Throttle(limit=5, ttl=60, name="login")
+    async def login(self):
+        return {"message": "Login endpoint"}
+```
+
+This allows five requests for the named policy during a 60 second window per client key. A request that exceeds a policy receives HTTP `429`. You can stack multiple named `Throttle` decorators on a route. Use `SkipThrottle()` to exempt a handler or controller from the configured limits.
+
+`RateLimitOptions` supports `limit`, `ttl` (seconds), `storage` (`memory` or `redis`), `strategy` (`fixed` or `sliding`), a Redis key `prefix`, `redis_name`, and a custom `key_func`. Rate limits apply only to routes where `RateLimitGuard` runs; attach it with `UseGuards` or register it globally with `global_guards=[RateLimitGuard]` in `main.py`.
+
+
+## Next steps
+
+- [integrations](/docs/integrations)
+- [WebSockets and server-sent events](/docs/realtime)

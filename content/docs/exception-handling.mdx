@@ -1,0 +1,67 @@
+---
+title: Handle errors with exception filters
+description: Catch application exceptions and return useful HTTP error responses.
+---
+
+An exception filter converts a Python exception into an HTTP response. Create an exception type, make a filter that extends `ExceptionFilter`, and use `@Catch` to say which exception it handles.
+
+```python
+from pynest import Catch, ExceptionFilter
+
+
+class UserNotFoundError(Exception):
+    pass
+
+
+@Catch(UserNotFoundError)
+class UserNotFoundFilter(ExceptionFilter):
+    def catch(self, exception, context):
+        return {
+            "statusCode": 404,
+            "message": str(exception),
+        }
+```
+
+The filter's `catch` method may be synchronous or asynchronous. It can return a dictionary with a valid `statusCode`, return a FastAPI `Response`, or return `None` to let the exception continue. The `context` argument contains information about the current handler and request.
+
+## Attach a filter to one route
+
+```python
+from pynest import Controller, Get, UseFilters
+
+
+@Controller("/users")
+class UsersController:
+    @Get("/{user_id}")
+    @UseFilters(UserNotFoundFilter)
+    async def get_user(self, user_id: int):
+        raise UserNotFoundError(f"User {user_id} was not found")
+```
+
+Use `@UseFilters(FilterClass)` on a controller to cover all its routes. A route-level filter is checked before controller-level and global filters.
+
+## Attach a global filter
+
+In `main.py`, pass the filter class through `exception_filters`:
+
+```python
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    exception_filters=[UserNotFoundFilter],
+)
+```
+
+Global filters are checked after route and controller filters. Their classes must extend `ExceptionFilter`. Use `@Catch(ValueError)` to match selected exception classes; `@Catch()` with no exception types catches any exception that reaches that filter. Use catch-all filters carefully so unexpected programming errors are not disguised as normal client errors.
+
+If your filter needs injected dependencies, register it as a provider in the module that owns the route, then attach its class with `UseFilters`. For simple filters without dependencies, passing the class globally is enough.
+
+## Keep errors useful and safe
+
+Return messages that help the caller correct the request, but do not include passwords, secret values, stack traces, or internal connection details. Exceptions that no matching filter handles continue through FastAPI's normal error handling.
+
+
+## Next steps
+
+- [Request lifecycle](/docs/request-lifecycle)
+- [Responses](/docs/responses)

@@ -1,0 +1,33 @@
+---
+title: Providers and services
+description: Put reusable application logic in providers and inject it where needed.
+---
+
+A provider is a dependency managed by PyNest's module container. Services are commonly providers: they perform application work while controllers translate HTTP requests into service calls.
+
+## Define and register a service
+
+```python
+from pynest import Injectable, Module
+
+@Injectable()
+class UsersService:
+    def list_users(self):
+        return [{"id": 1, "name": "Ada"}]
+
+@Module(providers=(UsersService,), exports=(UsersService,))
+class UsersModule:
+    pass
+```
+
+PyNest can construct a registered class provider and inject it into a controller constructor. Export it when importing modules need the provider. Use `Provider` when you need a factory, value, alias, or explicit injection token.
+
+## Keep responsibilities clear
+
+Controllers should handle HTTP inputs and outputs. Put reusable business rules in services. A service should not need a FastAPI `Request` just to perform its core operation.
+
+## Next steps
+
+- [Dependency injection](/docs/dependency-injection)
+- [Modules](/docs/modules)
+- [Build your first feature](/docs/build-first-feature)

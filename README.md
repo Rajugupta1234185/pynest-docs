@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PyNest Documentation
 
-## Getting Started
+The documentation site for [PyNest](../pynest/pynest-framework), a modular Python backend framework built on FastAPI.
 
-First, run the development server:
+## Run the site locally
+
+Requirements: Node.js and npm.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000/docs> to browse the docs. The root route at `/` is the site landing page.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Build and lint
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run lint
+```
 
-## Learn More
+The production build compiles the documentation and prepares the Next.js site. It currently loads the Geist font with `next/font/google`, so the build needs access to Google Fonts unless the font is changed to a local copy.
 
-To learn more about Next.js, take a look at the following resources:
+## Edit documentation
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Documentation pages are MDX files in `content/docs/`. Add a page with a `.mdx` extension and frontmatter at the top:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```mdx
+---
+title: Page title
+description: A short summary for search and navigation.
+---
 
-## Deploy on Vercel
+Write the guide here.
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Update `content/docs/meta.json` to place the page in the sidebar. Link between guides with their public paths, such as `/docs/quick-start`. The main learning path is:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Introduction
+2. Installation
+3. Quick start
+4. Connect features in the app module
+5. Build your first feature
+
+Advanced guides cover request lifecycle features, uploads and errors, database integrations, caching, real-time connections, scheduled jobs, and health checks.
+
+## Framework source
+
+Framework implementation and examples live in `../pynest/pynest-framework`. Keep code samples aligned with its public API and optional dependency extras.

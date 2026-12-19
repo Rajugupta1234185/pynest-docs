@@ -1,0 +1,70 @@
+---
+title: Installation
+description: Install Python and PyNest before creating your first project.
+---
+
+This page prepares your computer to use PyNest. You need Python 3.11 or later. Check your version with:
+
+```bash
+python --version
+```
+
+If your computer does not recognize `python`, try `python3 --version` or install Python from [python.org](https://www.python.org/downloads/).
+
+## 1. Make a folder for your work
+
+Choose or create a folder where you keep projects, then open a terminal in that folder. For example:
+
+```bash
+mkdir my-projects
+cd my-projects
+```
+
+## 2. Create a virtual environment
+
+A virtual environment is a private place for this project's Python packages. It helps prevent one project from changing another project's dependencies.
+
+```bash
+python -m venv .venv
+```
+
+Activate it in Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+On macOS or Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+When the environment is active, the terminal prompt usually starts with `(.venv)`. If PowerShell blocks activation, see Python's [venv documentation](https://docs.python.org/3/library/venv.html) for other activation options; you can also run the environment's Python and pip directly.
+
+## 3. Install PyNest
+
+With the virtual environment active, run:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install pynest-framework
+```
+
+Using `python -m pip` makes sure pip installs into the Python environment you just activated. Check that the command line tool is available:
+
+```bash
+pynest --version
+```
+
+If your terminal cannot find `pynest`, make sure the virtual environment is activated and reopen the terminal if needed.
+
+## Next: create an application
+
+Continue to [Quick start](/docs/quick-start). It uses the `pynest` command you just installed to create and run your first project.
+
+
+## Next steps
+
+- [Quick start](/docs/quick-start)
+- [project-structure](/docs/project-structure)

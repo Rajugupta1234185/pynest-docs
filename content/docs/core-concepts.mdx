@@ -1,0 +1,40 @@
+---
+title: Core concepts
+description: How PyNest modules, providers, and application startup fit together.
+---
+
+PyNest applications are assembled from modules. A module groups controllers, providers, imported modules, and exports. The root module is passed to `create_fastapi_app`, which builds the FastAPI application and its routes.
+
+```python
+from pynest import Container, Controller, Get, Module, create_fastapi_app
+
+@Controller("/")
+class HomeController:
+    @Get("/")
+    async def index(self):
+        return {"message": "Hello from PyNest"}
+
+@Module(controllers=(HomeController,))
+class AppModule:
+    pass
+
+app = create_fastapi_app(container=Container(), modules=[AppModule])
+```
+
+## Application lifecycle
+
+Create the app once at import time and let the ASGI server manage its lifespan. PyNest initializes providers during startup, initializes gateways and discovered event or scheduled handlers, then cleans up managed resources during shutdown. Use async provider lifecycle hooks when a dependency needs startup or teardown work.
+
+## Request lifecycle
+
+For each matched route, PyNest resolves request parameters and dependencies, executes guards, pipes, interceptors and middleware, then calls the handler. It serializes the result and applies response metadata. Exceptions can be handled by matching exception filters. Request-scoped dependencies are released when request processing finishes; for SSE they remain alive until the stream closes.
+
+## FastAPI compatibility
+
+`create_fastapi_app` returns a FastAPI application. Pass supported FastAPI options through to it, for example `title` and `version`, then use standard ASGI servers and FastAPI's OpenAPI endpoints.
+
+
+## Next steps
+
+- [Modules](/docs/modules)
+- [Request lifecycle](/docs/request-lifecycle)

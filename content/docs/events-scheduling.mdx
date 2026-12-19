@@ -1,0 +1,75 @@
+---
+title: Events and scheduled jobs
+description: Publish application events and run interval, timeout, or cron jobs.
+---
+
+## Events
+
+An event lets one part of your app announce that something happened without directly calling every interested feature. Import `EventEmitterModule`, inject `EventEmitter` where you publish events, and decorate provider methods with `@OnEvent` to listen.
+
+```python
+from pynest import EventEmitter, EventEmitterModule, Injectable, Module, OnEvent
+
+
+@Injectable()
+class UserEvents:
+    def __init__(self, events: EventEmitter):
+        self.events = events
+
+    async def user_created(self, user):
+        await self.events.emit("user.created", user)
+
+
+@Injectable()
+class WelcomeEmailListener:
+    @OnEvent("user.created")
+    async def send_welcome(self, user):
+        print(f"Welcome, {user['name']}!")
+
+
+@Module(
+    imports=(EventEmitterModule,),
+    providers=(UserEvents, WelcomeEmailListener),
+)
+class AppModule:
+    pass
+```
+
+At application startup, PyNest discovers `OnEvent` methods on registered providers. `emit(event, payload)` awaits matching async listeners and returns the number called. Event names support wildcard patterns. Use `@OnEvent("user.created", once=True)` for a listener that runs once. These events live in the application process; they are not a durable message queue.
+
+## Scheduled jobs
+
+Import `SchedulerModule` and place scheduled methods on providers in the module tree. PyNest discovers jobs at startup, starts the scheduler with the app, and stops it during shutdown.
+
+```python
+from pynest import Injectable, Interval, Module, SchedulerModule
+
+
+@Injectable()
+class CleanupJobs:
+    @Interval(60_000, name="cleanup")
+    async def cleanup(self):
+        print("Run cleanup")
+
+
+@Module(
+    imports=(SchedulerModule,),
+    providers=(CleanupJobs,),
+)
+class AppModule:
+    pass
+```
+
+`Interval(60_000)` runs every 60 seconds; interval values are milliseconds. `Timeout(5_000)` runs once after five seconds. `Cron("0 * * * *")` uses a cron expression and requires the scheduler extra:
+
+```bash
+python -m pip install "pynest-framework[scheduler]"
+```
+
+Scheduled methods may be synchronous or asynchronous. Scheduled tasks run inside each application process, so a deployment with several replicas may run the same job several times. Use one scheduler instance or an external distributed job system when a job must run only once across a cluster.
+
+
+## Next steps
+
+- [WebSockets and server-sent events](/docs/realtime)
+- [Caching and rate limiting](/docs/cache-rate-limiting)

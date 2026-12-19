@@ -1,0 +1,77 @@
+---
+title: Health checks and file storage
+description: Monitor an app with health indicators and save uploaded files.
+---
+
+## Health checks
+
+Import `HealthModule` to add a `GET /health` endpoint. It returns status `up` with HTTP 200 when every registered indicator is healthy, or `down` with HTTP 503 when any check fails. The `/health` route is reserved when `HealthModule` is registered.
+
+Create a health indicator by extending `HealthIndicator` and returning a `HealthCheckResult`:
+
+```python
+from pynest import HealthCheckResult, HealthIndicator, HealthStatus
+
+
+class DatabaseHealthIndicator(HealthIndicator):
+    async def check(self):
+        # Replace this with a real database ping.
+        database_is_available = True
+        return HealthCheckResult(
+            name="database",
+            status=(HealthStatus.UP if database_is_available else HealthStatus.DOWN),
+            details={"connection": "available" if database_is_available else "unavailable"},
+        )
+```
+
+Register indicators with `HealthService.register(name, indicator, timeout=None)`. The service runs checks concurrently and applies a default timeout of five seconds. A common place to register checks is app startup after the service has been initialized. PyNest exposes it as `app.state.health_service`; the built-in `/health` endpoint uses that same service. For example, an application lifespan hook can register indicators after calling the framework app's original lifespan. Keep health response details safe to expose to whoever can reach this endpoint.
+
+To register a check in a running app, wrap PyNest's existing lifespan in `main.py`. The framework initializes `app.state.health_service` before its lifespan yields, so you can register indicators at that point:
+
+```python
+from contextlib import asynccontextmanager
+
+from pynest import Container, MemoryHealthIndicator, create_fastapi_app
+
+from .app_module import AppModule
+
+app = create_fastapi_app(container=Container(), modules=[AppModule])
+framework_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def lifespan(app):
+    async with framework_lifespan(app):
+        app.state.health_service.register(
+            "memory",
+            MemoryHealthIndicator(threshold=90),
+        )
+        yield
+
+
+app.router.lifespan_context = lifespan
+```
+
+Make sure `HealthModule` is in the root module's imports. For example, add `from pynest import HealthModule` and include `HealthModule` in `@Module(imports=(HealthModule, ...))` in `app_module.py`. Register at least one check; with no indicators, the report has no failed checks. The built-in `MemoryHealthIndicator` checks system memory percentage and accepts a threshold from 0 to 100. It requires the optional `psutil` package (`python -m pip install psutil`). `DiskHealthIndicator(path=".", threshold=90)` checks disk usage using the standard library. Register a disk check in the same place with `DiskHealthIndicator(path=".")`.
+
+## File storage
+
+`Storage` defines the async `save`, `delete`, and `exists` operations. `LocalFileStorage` is the built-in implementation. It creates its upload directory, stores each uploaded file under a generated unique name, and returns that name from `save`.
+
+```python
+from pynest import LocalFileStorage
+
+storage = LocalFileStorage("uploads")
+stored_name = await storage.save(uploaded_file)
+is_saved = await storage.exists(stored_name)
+```
+
+Register `LocalFileStorage` as a provider to inject it into a controller or service. See the [file upload guide](/docs/file-uploads) for receiving and validating the `UploadFile` before saving it.
+
+Local disk belongs to one server instance and may be temporary in container hosting. Use shared or object storage when files need to survive redeployments or be available on multiple instances. Do not expose a client supplied path directly when serving stored files.
+
+
+## Next steps
+
+- [File uploads](/docs/file-uploads)
+- [Request lifecycle](/docs/request-lifecycle)

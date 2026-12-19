@@ -1,0 +1,45 @@
+---
+title: Database integrations
+description: Choose a PyNest database integration and follow a setup guide.
+---
+
+PyNest works with databases through its module and dependency injection system. Choose a driver or ORM, install the matching optional package, register its module in your application, then inject the connection or session into a repository or service.
+
+## Choose a path
+
+| Need | Use | Guide |
+| --- | --- | --- |
+| SQL ORM models, queries, and sessions | SQLAlchemy | [SQL databases: SQLAlchemy and native PostgreSQL](/docs/database-sql) |
+| Direct PostgreSQL pool and SQL queries | asyncpg via PyNest | [SQL databases: SQLAlchemy and native PostgreSQL](/docs/database-sql) |
+| Direct MongoDB collections and documents | PyMongo's async client | [MongoDB and Beanie ODM](/docs/database-nosql) |
+| MongoDB document models and ODM queries | Beanie | [MongoDB and Beanie ODM](/docs/database-nosql) |
+| Another driver without a built-in integration | `DatabaseModule` | [Custom database clients](/docs/database-custom) |
+
+## Installation extras
+
+Install only the optional driver used by your project. These commands install the driver into the active Python environment:
+
+```bash
+python -m pip install "pynest-framework[sqlalchemy]"
+python -m pip install "pynest-framework[postgresql]"
+python -m pip install "pynest-framework[mongodb]"
+python -m pip install "pynest-framework[beanie]"
+```
+
+The PostgreSQL extra includes SQLAlchemy and asyncpg. SQLAlchemy alone does not include a database-specific driver. The MongoDB extra includes PyMongo, and the Beanie extra includes Beanie. The framework's base install does not install any of these database drivers.
+
+## Where database setup goes
+
+Create a configured integration module once, then place it in a feature or persistence module's `imports`. Import that module into the root `AppModule` so it becomes part of the application. See [Connect features in the app module](/docs/app-setup) for how the root module is connected to `main.py`.
+
+The database modules initialize their clients or pools with the app lifecycle and close managed resources at shutdown. Keep credentials in environment variables or a secret manager rather than committing them in Python files. The examples in the database guides use local placeholder connection strings.
+
+## Redis is used for cache and rate-limit storage
+
+PyNest's `RedisModule` supplies Redis to the caching and rate-limiting integrations. It is not a SQL or document database integration and does not provide ORM models or repository APIs. See [Caching and rate limiting](/docs/cache-rate-limiting) for connection setup and Redis-backed features.
+
+## Next steps
+
+- [SQLAlchemy and native PostgreSQL](/docs/database-sql)
+- [MongoDB and Beanie ODM](/docs/database-nosql)
+- [Database best practices](/docs/database-best-practices)

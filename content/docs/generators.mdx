@@ -1,0 +1,27 @@
+---
+title: Component generators
+description: Generate controllers, services, modules, and complete resources.
+---
+
+Run component generators from the root of a generated PyNest project. They create files in the project's `src/<package>/` source tree.
+
+## Generate a component
+
+```bash
+pynest generate controller users
+pynest generate service users
+pynest generate module users
+pynest generate resource users
+```
+
+The `resource` generator creates a controller, service, and module together. Generated files use PyNest decorators and a package directory with `__init__.py`. If a destination file already exists, the generator reports the conflict instead of replacing that file.
+
+## Short aliases
+
+`pynest g` is an alias for `pynest generate`. Component aliases are `co` for controller, `s` for service, `mo` for module, and `res` or `r` for resource. Use `pynest generate --help` to see the installed CLI's options.
+
+## Next steps
+
+- [CLI overview](/docs/cli)
+- [Project generation](/docs/project-generation)
+- [Modules](/docs/modules)

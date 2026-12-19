@@ -1,0 +1,29 @@
+---
+title: Project generation
+description: Generate a modular PyNest starter or a minimal single-file app.
+---
+
+The `new` command creates a ready-to-run PyNest project. The default `modular` template gives each feature its own module, controller, and service; `simple` puts the starter controller, module, and app in one `main.py` file.
+
+## Choose a template
+
+```bash
+pynest new my-api
+pynest new my-prototype --template simple
+```
+
+The default project includes `users` and `products` examples. After creation, install the project dependencies and run the app:
+
+```bash
+cd my-api
+python -m pip install -e ".[dev]"
+uvicorn my_api.main:app --reload --app-dir src
+```
+
+Replace `my_api` with the normalized Python package name for your project. The generated README lists starter routes and project files.
+
+## Next steps
+
+- [Project structure](/docs/project-structure)
+- [CLI overview](/docs/cli)
+- [Build your first feature](/docs/build-first-feature)

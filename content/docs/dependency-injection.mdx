@@ -1,0 +1,59 @@
+---
+title: Dependency injection
+description: Register providers and control how PyNest creates their instances.
+---
+
+Providers are registered in a module and resolved by their token. Classes decorated with `@Injectable()` can declare dependencies through constructor type annotations.
+
+```python
+from pynest import Injectable, Module
+
+@Injectable()
+class UsersService:
+    async def list_users(self):
+        return []
+
+@Module(providers=(UsersService,), exports=(UsersService,))
+class UsersModule:
+    pass
+```
+
+An importing module can inject exported providers into its own providers or controllers. Keep a provider in the module that owns it and export it only when other modules need it.
+
+## Scopes
+
+`@Injectable()` uses singleton scope by default. Set `scope="transient"` to create a fresh instance for each resolution, or `scope="request"` to share an instance within one HTTP request. Request scoped dependencies are cleaned up after the request.
+
+```python
+@Injectable(scope="request")
+class RequestAudit:
+    pass
+```
+
+## Custom providers
+
+Use `Provider` for a factory, value, alias, or explicit token. The `inject` tuple lists tokens passed to the factory in order.
+
+```python
+from pynest import Module, Provider
+
+SETTINGS = "settings"
+
+@Module(providers=(
+    Provider(provide=SETTINGS, use_value={"region": "local"}),
+))
+class SettingsModule:
+    pass
+```
+
+For factories, use `Provider(provide=Token, use_factory=build, inject=(Dependency,))`. A class provider can use `Provider(provide=Token, use_class=Implementation)`. Providers must be visible through their module or an imported module's exports.
+
+## Async dependencies
+
+PyNest resolves dependencies in async application and request contexts. Factories and lifecycle hooks can therefore manage asynchronous resources. See the [module guide](/docs/modules) for provider visibility and dynamic module registration.
+
+
+## Next steps
+
+- [Providers and services](/docs/providers-services)
+- [Modules](/docs/modules)

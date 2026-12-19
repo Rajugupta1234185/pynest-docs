@@ -1,0 +1,21 @@
+{
+  "title": "PyNest Documentation",
+  "pages": [
+    "index",
+    "getting-started",
+    "fundamentals",
+    "configuration",
+    "database",
+    "websockets",
+    "task-scheduling",
+    "rate-limiting",
+    "events",
+    "caching",
+    "security",
+    "file-handling",
+    "health-checks",
+    "cli",
+    "api-reference",
+    "advanced"
+  ]
+}

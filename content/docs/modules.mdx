@@ -1,0 +1,68 @@
+---
+title: Modules
+description: Organize controllers and providers into reusable application modules.
+---
+
+Modules are the unit of composition in PyNest. Use `@Module` to declare controllers, providers, imports, exports, and WebSocket gateways.
+
+```python
+from pynest import Controller, Get, Injectable, Module
+
+@Injectable()
+class CatalogService:
+    async def all(self):
+        return []
+
+@Controller("/catalog")
+class CatalogController:
+    def __init__(self, catalog: CatalogService):
+        self.catalog = catalog
+
+    @Get("/")
+    async def list_items(self):
+        return await self.catalog.all()
+
+@Module(
+    providers=(CatalogService,),
+    controllers=(CatalogController,),
+    exports=(CatalogService,),
+)
+class CatalogModule:
+    pass
+```
+
+## Imports and exports
+
+Add a module to `imports` to make its exported providers available. A module's private providers stay private unless listed in `exports`. Modules can import other modules and are registered by passing the root module to `create_fastapi_app`.
+
+```python
+from pynest import Controller, Get, Module
+
+from .catalog_module import CatalogModule
+
+
+@Controller("/admin/catalog")
+class AdminController:
+    @Get("/")
+    async def list_items(self):
+        return {"area": "admin"}
+
+
+@Module(imports=(CatalogModule,), controllers=(AdminController,))
+class AdminModule:
+    pass
+```
+
+## Dynamic modules
+
+Integrations commonly expose class methods such as `for_root(...)` that return a `DynamicModule`. A dynamic module combines its base module with configured providers and imports. Register the returned object in `imports` just like a regular module. See [Dynamic modules](/docs/dynamic-modules) for an implementation and configuration examples.
+
+## Middleware configuration
+
+Modules can define `configure(consumer)` to apply middleware to route patterns. Middleware runs as part of the HTTP request pipeline. See [request lifecycle](/docs/request-lifecycle).
+
+
+## Next steps
+
+- [Controllers](/docs/controllers)
+- [Dependency injection](/docs/dependency-injection)

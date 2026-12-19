@@ -1,0 +1,126 @@
+---
+title: Dynamic modules
+description: Configure a module at startup and expose its configured providers to importing modules.
+---
+
+A regular module describes a fixed set of imports, providers, controllers, exports, and gateways. A dynamic module is a configured module object returned by a class method such as `for_root(...)`; it adds configuration-specific metadata while reusing the module class.
+
+## Build a configurable module
+
+This example creates a greeting service whose prefix is provided when the module is configured:
+
+```python
+from pynest import (
+    Controller,
+    DynamicModule,
+    Get,
+    Module,
+    Provider,
+)
+
+GREETING_PREFIX = "GREETING_PREFIX"
+
+
+class GreetingService:
+    def __init__(self, prefix: str):
+        self.prefix = prefix
+
+    def message(self):
+        return f"{self.prefix}, PyNest!"
+
+
+@Module()
+class GreetingModule:
+    @classmethod
+    def for_root(cls, prefix: str) -> DynamicModule:
+        return DynamicModule(
+            module=cls,
+            providers=(
+                Provider(provide=GREETING_PREFIX, use_value=prefix),
+                Provider(
+                    provide=GreetingService,
+                    use_factory=lambda value: GreetingService(value),
+                    inject=(GREETING_PREFIX,),
+                ),
+            ),
+            exports=(GreetingService,),
+        )
+
+
+@Controller("/hello")
+class HelloController:
+    def __init__(self, greeting: GreetingService):
+        self.greeting = greeting
+
+    @Get("/")
+    async def hello(self):
+        return {"message": self.greeting.message()}
+
+
+@Module(
+    imports=(GreetingModule.for_root("Hello"),),
+    controllers=(HelloController,),
+)
+class AppModule:
+    pass
+
+
+# main.py
+from pynest import Container, create_fastapi_app
+
+app = create_fastapi_app(Container(), modules=[AppModule])
+```
+
+`DynamicModule.module` identifies the base module class. Its `providers`, `imports`, `exports`, `controllers`, and `gateways` are combined with metadata from that class. The example exports `GreetingService`, so the importing `AppModule` can inject it into `HelloController`. Run the app with `uvicorn my_api.main:app --reload --app-dir src` (replace `my_api` with your package name); `GET /hello/` returns `{"message": "Hello, PyNest!"}`.
+
+## Load configuration through another provider
+
+Use a factory with `inject` when configuration depends on another provider. The imported module must export that dependency:
+
+```python
+from pynest import ConfigModule, ConfigService, DynamicModule, Module, Provider
+
+DATABASE_OPTIONS = "DATABASE_OPTIONS"
+
+
+async def load_database_options(config: ConfigService):
+    return {"url": config.get_or_raise("DATABASE_URL")}
+
+
+@Module()
+class DatabaseSettingsModule:
+    @classmethod
+    def for_root_async(cls):
+        config_module = ConfigModule.for_root(is_global=True)
+        return DynamicModule(
+            module=cls,
+            imports=(config_module,),
+            providers=(
+                Provider(
+                    provide=DATABASE_OPTIONS,
+                    use_factory=load_database_options,
+                    inject=(ConfigService,),
+                ),
+            ),
+            exports=(DATABASE_OPTIONS,),
+        )
+```
+
+The factory may be synchronous or asynchronous. For actual database clients, prefer the provided integration modules or follow [Custom database clients](/docs/database-custom), which covers connection tokens and shutdown cleanup.
+
+## Register and share it
+
+Put the configured object in the `imports` tuple of the module that needs it. Export a provider from the dynamic module when importing modules need to inject it. Set `global_module=True` on the `DynamicModule` only when its exported providers should be visible application-wide; otherwise import the configured module where it is needed.
+
+## Common mistakes
+
+- Returning a `DynamicModule` but forgetting to include it in a module's `imports`.
+- Registering a provider without exporting it, then trying to inject it from another module.
+- Injecting a token whose provider is not exported by the dynamic module's imports.
+- Creating a connection without a shutdown hook or integration lifecycle callback.
+
+## Next steps
+
+- [Modules](/docs/modules)
+- [Dependency injection](/docs/dependency-injection)
+- [Custom database clients](/docs/database-custom)

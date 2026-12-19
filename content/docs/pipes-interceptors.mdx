@@ -1,0 +1,32 @@
+---
+title: Pipes and interceptors
+description: Transform handler inputs with pipes and wrap handler execution with interceptors.
+---
+
+Pipes transform parameter values before a route handler runs. Interceptors run around handler execution and can inspect or transform its result. Both are applied with decorators on a controller or handler.
+
+## Interceptor example
+
+```python
+from pynest import Controller, Get, Interceptor, UseInterceptors
+
+class AddEnvelope(Interceptor):
+    async def intercept(self, context, next_handler):
+        result = await next_handler()
+        return {"data": result}
+
+@Controller("/status")
+class StatusController:
+    @Get("/")
+    @UseInterceptors(AddEnvelope)
+    async def status(self):
+        return {"ok": True}
+```
+
+A pipe subclasses `Pipe` and implements `transform(value, metadata)`. Register dependencies used by either class in the containing module. PyNest resolves the decorated class from the module container.
+
+## Next steps
+
+- [Request lifecycle](/docs/request-lifecycle)
+- [Request parameters](/docs/request-parameters)
+- [Responses](/docs/responses)

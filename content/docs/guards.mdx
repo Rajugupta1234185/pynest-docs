@@ -1,0 +1,32 @@
+---
+title: Guards
+description: Allow or reject a request before the route handler runs.
+---
+
+A guard implements `CanActivate`. PyNest calls it before the controller handler; returning false rejects access. Authentication itself is not built into PyNest, so an authentication layer must first populate the request state used by a guard.
+
+## Create a guard
+
+```python
+from pynest import CanActivate, Controller, Get, UseGuards
+
+class HasUser(CanActivate):
+    def can_activate(self, context):
+        request = context.switch_to_http().get_request()
+        return getattr(request.state, "user", None) is not None
+
+@Controller("/profile")
+@UseGuards(HasUser)
+class ProfileController:
+    @Get("/")
+    async def profile(self):
+        return {"message": "Authenticated"}
+```
+
+Use `RolesGuard` with the framework's `@Roles(...)` metadata for role checks. It reads `request.state.user.roles`; your authentication middleware or dependency must establish that user. Guards can also be applied to one handler.
+
+## Next steps
+
+- [Request lifecycle](/docs/request-lifecycle)
+- [Security guidance](/docs/security)
+- [Controllers](/docs/controllers)

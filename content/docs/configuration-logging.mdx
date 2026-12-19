@@ -1,0 +1,75 @@
+---
+title: Configuration and logging
+description: Read environment settings and log messages from PyNest providers.
+---
+
+## Load environment settings
+
+`ConfigModule.for_root` creates a `ConfigService` from environment variables and, by default, a `.env` file in the working directory. Import the configured module into your root module. Setting `is_global=True` makes `ConfigService` available throughout the module tree.
+
+```python
+from pynest import ConfigModule, Module
+
+
+@Module(imports=(ConfigModule.for_root(env_file=".env", is_global=True),))
+class AppModule:
+    pass
+```
+
+Put local values in `.env`, and keep that file out of source control. A `.env.example` is a template; it is not itself loaded. Existing operating-system environment values take precedence by default. Set `override=True` if values from the file should replace them.
+
+## Read configuration in a service
+
+```python
+from pynest import ConfigService, Injectable
+
+
+@Injectable()
+class MailService:
+    def __init__(self, config: ConfigService):
+        self.sender = config.get_or_raise("MAIL_FROM")
+        self.timeout = config.get_int("MAIL_TIMEOUT", default=10)
+```
+
+`ConfigService` provides `get`, `get_or_raise`, `get_int`, `get_float`, `get_bool`, `has`, and `get_all`. `get` accepts a default and optional cast. Dotted keys can read nested mappings returned by configuration loaders. You can pass `load=(loader_fn,)` and `validate=validate_fn` to `for_root` to add and validate application settings.
+
+## Configure logging
+
+Import `LoggerModule.for_root(...)` and inject `LoggerService` into providers that need it:
+
+```python
+from pynest import LoggerModule, Module
+
+
+@Module(imports=(
+    LoggerModule.for_root(
+        level="INFO",
+        json_format=True,
+        global_module=True,
+    ),
+))
+class AppModule:
+    pass
+```
+
+```python
+from pynest import Injectable, LoggerService
+
+
+@Injectable()
+class OrdersService:
+    def __init__(self, logger: LoggerService):
+        self.logger = logger
+
+    async def create(self, order):
+        self.logger.log("Creating order", context="OrdersService")
+        ...
+```
+
+The logger supports `log`, `error`, `warn`, `debug`, `verbose`, and `critical`, plus `set_context` and `child`. `LoggerOptions` controls level, JSON formatting, timestamps, and logger name. Do not log passwords, access tokens, or private user data.
+
+
+## Next steps
+
+- [Dependency injection](/docs/dependency-injection)
+- [Custom database clients](/docs/database-custom)

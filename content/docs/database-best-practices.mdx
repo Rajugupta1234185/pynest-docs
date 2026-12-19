@@ -1,0 +1,24 @@
+---
+title: Database best practices
+description: Manage database clients, queries, failures, and tests in PyNest applications.
+---
+
+PyNest integrations register database clients through modules and expose them to providers. Keep persistence code behind repository or service methods so controllers do not own queries or connection lifecycle.
+
+## Manage resources and transactions
+
+Import the configured database module through the module tree. Built-in integrations initialize and close their managed pool or client with the application lifecycle. With SQLAlchemy, open a session for each unit of work using a context manager and commit writes explicitly. With asyncpg, acquire connections from the pool for the duration of a query or transaction.
+
+## Handle errors at the right layer
+
+Catch driver exceptions when the service can recover or translate them into a domain result. Let unexpected failures reach the application's exception handling. Never return credentials, raw driver errors, or internal connection details to clients. Use parameter binding for SQL values and avoid constructing SQL from untrusted strings.
+
+## Configuration and testing
+
+Keep database URLs outside source control. Use an isolated test database and clean test data between cases. Tests can create the PyNest app with the same module graph while injecting a test database provider or factory. Verify shutdown closes resources, especially when a test creates multiple app instances.
+
+## Next steps
+
+- [SQLAlchemy and native PostgreSQL](/docs/database-sql)
+- [MongoDB and Beanie](/docs/database-nosql)
+- [Custom database clients](/docs/database-custom)

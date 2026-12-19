@@ -1,0 +1,33 @@
+---
+title: Middleware
+description: Run request and response logic around a route with PyNest middleware.
+---
+
+Middleware receives a request and a `call_next` function. It can inspect or update the request, call the next handler, and inspect or replace the response.
+
+## Define and apply middleware
+
+```python
+from pynest import Controller, Get, Middleware, UseMiddleware
+
+class RequestLogMiddleware(Middleware):
+    async def use(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-App"] = "example"
+        return response
+
+@Controller("/health")
+@UseMiddleware(RequestLogMiddleware)
+class HealthController:
+    @Get("/")
+    async def check(self):
+        return {"status": "ok"}
+```
+
+Middleware classes are instantiated through the module container, so their registered dependencies can be injected. Always return the downstream response unless the middleware intentionally short-circuits the request.
+
+## Next steps
+
+- [Request lifecycle](/docs/request-lifecycle)
+- [Controllers](/docs/controllers)
+- [Dependency injection](/docs/dependency-injection)

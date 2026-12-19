@@ -1,0 +1,35 @@
+---
+title: Security guidance
+description: Use PyNest guards as one part of an application security design.
+---
+
+PyNest provides request guards and a `RolesGuard`; it does not provide a built-in authentication protocol, user store, password manager, or token issuer. Choose and configure an authentication system for your application, then make its verified identity available to your guard through the request state.
+
+## Authorization with roles
+
+`RolesGuard` reads metadata under the `roles` key and checks `request.state.user.roles`. Register it with `UseGuards` on a controller or handler and set that metadata with `SetMetadata("roles", [...])` where access should be restricted. Populate the user only after validating credentials; never trust role values supplied directly by a client.
+
+```python
+from pynest import Controller, Get, RolesGuard, SetMetadata, UseGuards
+
+@Controller("/admin")
+@UseGuards(RolesGuard)
+class AdminController:
+    @Get("/")
+    @SetMetadata("roles", ["admin"])
+    async def home(self):
+        return {"message": "Admin area"}
+```
+
+## Practical safeguards
+
+- Keep secrets in environment configuration or a secret manager.
+- Validate and constrain uploaded files; do not expose a local storage path as a public URL by assumption.
+- Use HTTPS at the deployment edge and apply authorization to every sensitive route.
+- Configure rate limits for sensitive endpoints where appropriate.
+
+## Next steps
+
+- [Guards](/docs/guards)
+- [Configuration and logging](/docs/configuration-logging)
+- [Caching and rate limiting](/docs/cache-rate-limiting)

@@ -1,0 +1,83 @@
+---
+title: Custom database clients
+description: Manage a database driver without a dedicated PyNest integration.
+---
+
+Use `DatabaseModule` when the database or driver you need has no dedicated PyNest module. The module owns the client lifecycle and exposes it as a dependency token.
+
+## Register the client
+
+Define a factory that creates your driver client, configure optional connect/disconnect callbacks, and register the returned dynamic module in a persistence module:
+
+```python
+from pynest import DatabaseModule, Module, Provider, get_connection_token
+
+
+def create_client():
+    # Replace this placeholder with your driver's client constructor.
+    return MyDatabaseClient()
+
+
+database_module = DatabaseModule.for_root(
+    name="main",
+    use_factory=create_client,
+    connect=lambda client: client.connect(),
+    disconnect=lambda client: client.close(),
+)
+
+
+class MyRepository:
+    def __init__(self, client):
+        self.client = client
+
+
+@Module(
+    imports=(database_module,),
+    providers=(
+        Provider(
+            provide=MyRepository,
+            use_factory=lambda client: MyRepository(client),
+            inject=(get_connection_token("main"),),
+        ),
+    ),
+    exports=(MyRepository,),
+)
+class PersistenceModule:
+    pass
+```
+
+Import `PersistenceModule` into `AppModule` or the feature module that uses the repository. Then inject `MyRepository` into your service/controller as usual. Factory functions and lifecycle callbacks may be async. If your driver has no separate `connect()` method, omit that callback; PyNest still manages shutdown through `disconnect` or the client's supported close method.
+
+## Connection tokens
+
+`get_connection_token("main")` resolves the raw client. `get_database_service_token("main")` resolves PyNest's `DatabaseService` wrapper, which exposes the client and lifecycle state. The connection name must match the `name` passed to `DatabaseModule.for_root`.
+
+## Build configuration from another provider
+
+Use `for_root_async` when client configuration depends on `ConfigService` or another provider:
+
+```python
+from pynest import ConfigModule, ConfigService, DatabaseModule
+
+
+def create_client_from_config(config: ConfigService):
+    return MyDatabaseClient(config.get_or_raise("DATABASE_URL"))
+
+
+database_module = DatabaseModule.for_root_async(
+    name="main",
+    # This factory receives the ConfigService instance.
+    use_factory=create_client_from_config,
+    inject=(ConfigService,),
+    imports=(ConfigModule.for_root(is_global=True),),
+    disconnect=lambda client: client.close(),
+)
+```
+
+The injected providers must be visible to the dynamic module through its `imports`. See [configuration and logging](/docs/configuration-logging) and [dependency injection](/docs/dependency-injection).
+
+
+## Next steps
+
+- [integrations](/docs/integrations)
+- [database-sql](/docs/database-sql)

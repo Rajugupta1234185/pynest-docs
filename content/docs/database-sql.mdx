@@ -1,0 +1,204 @@
+---
+title: "SQL databases: ORM and native SQL"
+description: Connect SQLAlchemy ORM sessions or a native async PostgreSQL pool.
+---
+
+Use SQLAlchemy if you want Python model classes and ORM queries. Use the PostgreSQL module if you want the native asyncpg pool and write SQL yourself. Both integrations register a database module that your feature module imports.
+
+## SQLAlchemy ORM
+
+Install the PostgreSQL extra for an async PostgreSQL URL. It includes SQLAlchemy and asyncpg:
+
+```bash
+python -m pip install "pynest-framework[postgresql]"
+```
+
+Keep the database setup, models, repositories, and features in separate packages. For example:
+
+```text
+database/
+  base.py
+  database_module.py
+users/
+  models/user.py
+  users_repository.py
+  users_service.py
+  users_controller.py
+  users_module.py
+auth/
+  models/auth_audit.py
+  auth_repository.py
+  auth_service.py
+  auth_controller.py
+  auth_module.py
+app_module.py
+main.py
+```
+
+Define one shared declarative base and configure SQLAlchemy once. `DatabaseModule` re-exports the session factory token from the imported SQLAlchemy dynamic module:
+
+```python
+from sqlalchemy.orm import DeclarativeBase
+from pynest import Module, SQLAlchemyModule, get_sqlalchemy_session_factory_token
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+SESSION_FACTORY = get_sqlalchemy_session_factory_token()
+_sqlalchemy = SQLAlchemyModule.for_root(
+    url="postgresql+asyncpg://user:password@localhost/app",
+    is_async=True,
+)
+
+
+@Module(imports=(_sqlalchemy,), exports=(SESSION_FACTORY,))
+class DatabaseModule:
+    pass
+```
+
+Each model lives in its own file and imports `Base` from `database.base`. Each feature imports `DatabaseModule`, registers its repository using the factory token, and exports the repository for other features. Repositories receive the shared session factory, then create and close a new session for each database operation:
+
+```python
+# users/models/user.py
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+from database.base import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+```
+
+```python
+# users/users_repository.py
+from sqlalchemy import select
+from users.models.user import User
+
+
+class UserRepository:
+    def __init__(self, session_factory):
+        self.session_factory = session_factory
+
+    async def list_users(self):
+        async with self.session_factory() as session:
+            result = await session.execute(select(User))
+            return result.scalars().all()
+
+    async def add_user(self, name: str):
+        async with self.session_factory() as session:
+            user = User(name=name)
+            session.add(user)
+            await session.commit()
+            await session.refresh(user)
+            return user
+```
+
+```python
+# users/users_module.py
+from pynest import Module, Provider, get_sqlalchemy_session_factory_token
+from database.database_module import DatabaseModule
+from users.users_repository import UserRepository
+
+
+@Module(
+    imports=(DatabaseModule,),
+    providers=(Provider(
+        provide=UserRepository,
+        use_factory=lambda sessions: UserRepository(sessions),
+        inject=(get_sqlalchemy_session_factory_token(),),
+    ),),
+    exports=(UserRepository,),
+)
+class UsersModule:
+    pass
+```
+
+`AuthModule` follows the same pattern for its own models and repositories. `AppModule` imports `UsersModule` and `AuthModule`; both reach the same `DatabaseModule`, so the engine and singleton session factory are registered once. The module system supports re-exporting a token that an imported module exports. A controller can request its feature service or an importing feature can request the exported repository.
+
+For synchronous SQLAlchemy, use a synchronous URL and `with session_factory() as session`. Always commit writes explicitly. Context managed sessions close on success and exceptions; never keep a `Session` or `AsyncSession` in a global or singleton provider. The complete split example is in `pynest/examples/modular_sqlalchemy` in the source repository.
+
+Use migrations such as Alembic to create and update real database schemas. PyNest creates the engine and session factory; it does not automatically create or migrate your tables.
+
+For synchronous SQLAlchemy engines, install the correct DB driver and set `is_async=False`. `engine_options` and `session_options` pass through to SQLAlchemy's engine/session configuration. The session factory token includes the connection name, so you can configure more than one engine.
+
+## Native SQL with SQLAlchemy
+
+You can use the same async session factory without ORM models. Import `text` and execute parameterized SQL:
+
+```python
+from sqlalchemy import text
+
+
+async def find_user(session_factory, user_id: int):
+    async with session_factory() as session:
+        result = await session.execute(
+            text("SELECT id, name FROM users WHERE id = :user_id"),
+            {"user_id": user_id},
+        )
+        row = result.mappings().one_or_none()
+        return dict(row) if row is not None else None
+```
+
+Use bound parameters for values rather than formatting user input into SQL strings.
+
+## Native PostgreSQL with asyncpg
+
+If you prefer asyncpg's connection pool, install `pynest-framework[postgresql]` and configure `PostgreSQLModule`:
+
+```python
+from pynest import (
+    Module, PostgreSQLModule, Provider, get_connection_token,
+)
+
+postgres_module = PostgreSQLModule.for_root(
+    dsn="postgresql://user:password@localhost/app",
+    name="primary",
+    options={"min_size": 1, "max_size": 10},
+    is_global=True,
+)
+
+
+class NativeUsersRepository:
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def list_users(self):
+        async with self.pool.acquire() as connection:
+            rows = await connection.fetch(
+                "SELECT id, name FROM users ORDER BY id"
+            )
+            return [dict(row) for row in rows]
+
+
+@Module(
+    imports=(postgres_module,),
+    providers=(
+        Provider(
+            provide=NativeUsersRepository,
+            use_factory=lambda pool: NativeUsersRepository(pool),
+            inject=(get_connection_token("primary"),),
+        ),
+    ),
+    exports=(NativeUsersRepository,),
+)
+class PersistenceModule:
+    pass
+```
+
+Import `PersistenceModule` in `AppModule` or the feature module that needs the repository. `PostgreSQLModule` uses asyncpg and closes the pool when the app shuts down. It also supports `for_root_async(use_factory=..., inject=(...))` for connection settings built from another provider. Use asyncpg's `$1`, `$2`, and later placeholders for input values in queries.
+
+## Errors, tests, and common setup problems
+
+Database and driver errors raised by a query propagate to the service caller. Catch a specific SQLAlchemy or asyncpg exception in the service only when you can recover or translate it; otherwise let the normal application error handling process it. Do not return driver messages or connection strings in an HTTP response.
+
+For tests, point the integration at an isolated test database and clean up rows between cases. Exercise repository methods through the app's test client when testing the full dependency graph, and close the app lifespan so managed engines and pools are disposed. A common SQLAlchemy setup error is using a sync driver with `is_async=True` or an async driver with `is_async=False`. For raw SQL, use SQLAlchemy named parameters or asyncpg positional `$1` parameters instead of string interpolation.
+
+## Next steps
+
+- [Database integrations](/docs/integrations)
+- [Database best practices](/docs/database-best-practices)

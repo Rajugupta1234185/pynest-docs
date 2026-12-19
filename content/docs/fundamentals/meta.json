@@ -1,0 +1,18 @@
+{
+  "title": "Fundamentals",
+  "pages": [
+    "[Core Concepts](/docs/core-concepts)",
+    "[Modules](/docs/modules)",
+    "[Controllers](/docs/controllers)",
+    "[Providers and Services](/docs/providers-services)",
+    "[Dependency Injection](/docs/dependency-injection)",
+    "[Injection Scopes](/docs/dependency-injection)",
+    "[Middleware](/docs/middleware)",
+    "[Guards](/docs/guards)",
+    "[Pipes and Interceptors](/docs/pipes-interceptors)",
+    "[Exception Filters](/docs/exception-handling)",
+    "[Request Parameters](/docs/request-parameters)",
+    "[Request Lifecycle](/docs/request-lifecycle)",
+    "[Responses](/docs/responses)"
+  ]
+}

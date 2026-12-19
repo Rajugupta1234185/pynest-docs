@@ -1,0 +1,47 @@
+---
+title: Request parameters
+description: Read path, query, body, header, cookie, and request data in handlers.
+---
+
+PyNest parameter decorators bind handler arguments to incoming request data. The decorator's path or name identifies the value; an omitted name uses the Python argument name where supported.
+
+```python
+from pynest import Body, Controller, Get, Param, Post, Query
+
+@Controller("/users")
+class UsersController:
+    @Get("/{user_id}")
+    async def get_user(self, user_id: int = Param("user_id"),
+                       include: str = Query("include", default="")):
+        return {"id": user_id, "include": include}
+
+    @Post("/")
+    async def create_user(self, payload: dict = Body()):
+        return {"received": payload}
+```
+
+Available HTTP request decorators include:
+
+- `Param("user_id")` reads a value from the URL path.
+- `Query("include")` reads a query string value, such as `?include=posts`.
+- `Body()` reads the JSON request body.
+- `Headers("x-client")` reads one named request header. `Headers()` can read the headers mapping.
+- `Cookie("session")` reads a named request cookie.
+- `Request()` gives you the request object; `Ip()` reads the client address.
+- `CurrentUser()` reads the user previously placed on `request.state.user` or `request.state.current_user` by your authentication code.
+
+`Header("X-Name", "value")` is different: it is a response decorator that sets a header on the response. For request headers, use `Headers`.
+
+For uploads use `UploadedFile` or `UploadedFiles`; the [file uploads guide](/docs/file-uploads) explains validation and interceptors. WebSocket handlers can use `ConnectedSocket` and `MessageBody`.
+
+Annotate parameters with the Python type you expect so FastAPI can validate and document the request. Use a default on `Query` to make a value optional, as in `Query("include", default="")`; without a default, the parameter is required. `Body()` binds the request body; when combining multiple body fields, follow the supported parameter behavior and validate your generated OpenAPI schema.
+
+## File uploads
+
+Use `UploadedFile()` or `UploadedFiles()` to receive uploads. For validation, multiple-file limits, and saving files to disk, follow the dedicated [file uploads guide](/docs/file-uploads).
+
+
+## Next steps
+
+- [Controllers](/docs/controllers)
+- [pipes-interceptors](/docs/pipes-interceptors)

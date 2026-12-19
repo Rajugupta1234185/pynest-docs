@@ -1,0 +1,8 @@
+{
+  "title": "Advanced",
+  "pages": [
+    "[Application Lifecycle](/docs/request-lifecycle)",
+    "[Custom Providers](/docs/providers-services)",
+    "[Dynamic Modules](/docs/dynamic-modules)"
+  ]
+}

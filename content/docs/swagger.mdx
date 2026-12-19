@@ -1,0 +1,123 @@
+---
+title: Swagger and OpenAPI
+description: Set up the API documentation UI and describe routes with PyNest decorators.
+---
+
+PyNest builds an OpenAPI schema from its routes and documentation decorators. `create_fastapi_app` returns a FastAPI application, which serves Swagger UI at `/docs`, ReDoc at `/redoc`, and the schema at `/openapi.json` by default.
+
+## Set up the application
+
+Pass the title and version to `create_fastapi_app` when bootstrapping the app:
+
+```python
+from pynest import Container, create_fastapi_app
+
+from .app_module import AppModule
+
+app = create_fastapi_app(
+    Container(),
+    modules=[AppModule],
+    title="Example API",
+    version="1.0.0",
+    description="API for the example application.",
+)
+```
+
+Run the application and open `http://127.0.0.1:8000/docs`. The Swagger page lets you inspect documented routes and try requests. `/redoc` displays the same OpenAPI schema in ReDoc; `/openapi.json` returns the JSON document.
+
+## Describe a controller and route
+
+Use `ApiTags` to group endpoints. Add route decorators such as `ApiOperation`, `ApiParam`, `ApiQuery`, `ApiResponse`, and `ApiHeader` to describe an operation:
+
+```python
+from pynest import (
+    ApiHeader,
+    ApiOperation,
+    ApiParam,
+    ApiQuery,
+    ApiResponse,
+    ApiTags,
+    Controller,
+    Get,
+)
+
+
+@Controller("/users")
+@ApiTags("Users")
+class UsersController:
+    @Get("/{user_id}")
+    @ApiOperation(
+        summary="Get a user",
+        description="Return one user by its numeric ID.",
+        operation_id="get_user",
+    )
+    @ApiParam(
+        "user_id",
+        description="User identifier",
+        schema={"type": "integer"},
+    )
+    @ApiQuery("include_profile", description="Include profile fields")
+    @ApiHeader("X-Request-ID", description="Request tracking identifier")
+    @ApiResponse(200, description="User returned")
+    @ApiResponse(404, description="User was not found")
+    async def find_one(self, user_id: int):
+        return {"id": user_id, "name": "Ada"}
+```
+
+Parameter type hints and PyNest parameter decorators also contribute request parameter schemas. Use these API decorators to add descriptions, examples, or response details that cannot be inferred from the handler.
+
+## Document a request body
+
+Use `ApiBody` to add an explicit JSON schema and example for a route:
+
+```python
+from pynest import ApiBody, ApiOperation, ApiResponse, Controller, Post
+
+
+@Controller("/users")
+class UsersController:
+    @Post("/")
+    @ApiOperation(summary="Create a user")
+    @ApiBody(
+        description="New user information",
+        schema={
+            "type": "object",
+            "required": ["name"],
+            "properties": {"name": {"type": "string"}},
+        },
+        example={"name": "Ada"},
+    )
+    @ApiResponse(201, description="User created")
+    async def create(self):
+        return {"created": True}
+```
+
+`ApiBody` accepts `description`, `schema`, `example`, and `required`. The controller still needs to read and validate the request body using supported PyNest parameters such as `Body()`; documentation metadata does not implement request validation.
+
+## Document an authentication scheme
+
+`ApiBearerAuth()` and `ApiBasicAuth()` add OpenAPI security scheme metadata. For example, put `@ApiBearerAuth()` on a controller to show the bearer scheme in Swagger UI:
+
+```python
+from pynest import ApiBearerAuth, Controller, Get
+
+
+@Controller("/profile")
+@ApiBearerAuth()
+class ProfileController:
+    @Get("/")
+    async def profile(self):
+        return {"message": "Profile"}
+```
+
+These decorators document the API; they do not authenticate requests or protect routes. Apply a real authentication mechanism and a guard separately. See [Security guidance](/docs/security).
+
+## Check the generated schema
+
+Use FastAPI's `app.openapi()` in a test or inspect `/openapi.json` in a running app. Check that operation summaries, tags, parameters, response descriptions, and security schemes appear as intended. If a route is missing, verify that its controller is registered by a module included under the root module.
+
+## Next steps
+
+- [Controllers and routes](/docs/controllers)
+- [Request parameters](/docs/request-parameters)
+- [Guards and security guidance](/docs/security)

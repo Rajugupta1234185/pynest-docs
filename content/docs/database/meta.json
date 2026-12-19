@@ -1,0 +1,11 @@
+{
+  "title": "Database",
+  "pages": [
+    "[Database Overview](/docs/integrations)",
+    "[SQLAlchemy and Native PostgreSQL](/docs/database-sql)",
+    "[MongoDB and Beanie ODM](/docs/database-nosql)",
+    "[Custom Database Clients](/docs/database-custom)",
+    "[Redis for caching and rate limits](/docs/cache-rate-limiting)",
+    "[Database Best Practices](/docs/database-best-practices)"
+  ]
+}

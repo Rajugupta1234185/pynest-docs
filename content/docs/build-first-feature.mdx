@@ -1,0 +1,168 @@
+---
+title: Build your first feature
+description: Create a users service, controller, routes, and module step by step.
+---
+
+This guide builds on the project from [Quick start](/docs/quick-start). We will make two routes:
+
+- `GET /users/` returns the users.
+- `POST /users/` adds a user.
+
+The example stores users in a Python list so you can focus on how PyNest connects the pieces. The list resets when the server restarts; use a database for real persistent data.
+
+## 1. Create the feature files
+
+From the project folder, generate a complete resource:
+
+```bash
+pynest generate resource users
+```
+
+The command creates a package under `src/my_api/users/` containing `users_module.py`, `users_controller.py`, and `users_service.py`. It also creates `__init__.py` so Python recognizes `users` as a package.
+
+You can create the same files one at a time with `pynest generate module users`, `pynest generate controller users`, and `pynest generate service users`. The resource command is a shortcut that creates all three together.
+
+## 2. Put the work in the service
+
+Open `src/my_api/users/users_service.py` and replace its contents with:
+
+```python
+from pynest import Injectable
+
+
+@Injectable()
+class UsersService:
+    def __init__(self):
+        self.users = []
+        self.next_id = 1
+
+    async def find_all(self):
+        return self.users
+
+    async def create(self, data: dict):
+        user = {"id": self.next_id, **data}
+        self.users.append(user)
+        self.next_id += 1
+        return user
+```
+
+`@Injectable()` tells PyNest that it can create this class and provide it to other classes. `find_all` reads the list; `create` assigns an ID and saves a user.
+
+## 3. Let the controller handle HTTP
+
+Open `src/my_api/users/users_controller.py` and replace its contents with:
+
+```python
+from pynest import Body, Controller, Get, Post
+
+from .users_service import UsersService
+
+
+@Controller("/users")
+class UsersController:
+    def __init__(self, users_service: UsersService):
+        self.users_service = users_service
+
+    @Get("/")
+    async def find_all(self):
+        return await self.users_service.find_all()
+
+    @Post("/")
+    async def create(self, data: dict = Body()):
+        return await self.users_service.create(data)
+```
+
+`@Controller("/users")` gives both routes the `/users` prefix. `@Get("/")` and `@Post("/")` choose the HTTP method and finish the path, so the full route is `/users/`. The constructor asks for `UsersService`; PyNest supplies it because the service is registered in the module. `Body()` tells PyNest to read the submitted JSON as `data`.
+
+## 4. Check the feature module
+
+The generated `users_module.py` connects the controller and service. Make sure it contains:
+
+```python
+from pynest import Module
+
+from .users_controller import UsersController
+from .users_service import UsersService
+
+
+@Module(
+    providers=(UsersService,),
+    controllers=(UsersController,),
+)
+class UsersModule:
+    pass
+```
+
+`providers` is where services go. `controllers` is where HTTP controllers go. The module tells PyNest which service it can inject into which controller.
+
+## 5. Import the feature into the app
+
+Open `src/my_api/app_module.py`. Import `UsersModule` and add it to the root module's `imports`:
+
+```python
+from pynest import Controller, Get, Module
+
+from .users.users_module import UsersModule
+
+
+@Controller("/")
+class AppController:
+    @Get("/")
+    async def root(self):
+        return {"message": "Welcome to PyNest!", "application": "my-api"}
+
+
+@Module(
+    controllers=(AppController,),
+    imports=(UsersModule,),
+)
+class AppModule:
+    pass
+```
+
+The root module is the entry point to your application's module tree. Importing `UsersModule` makes its controller routes part of the application.
+
+## 6. Try the routes
+
+If the development server is still running, `--reload` will restart it after your edits. Otherwise, start it again:
+
+```bash
+uvicorn my_api.main:app --reload --app-dir src
+```
+
+List users (initially an empty list):
+
+```bash
+curl http://127.0.0.1:8000/users/
+```
+
+Create a user in Windows PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/users/ `
+  -ContentType 'application/json' -Body '{"name":"Ada"}'
+```
+
+On macOS or Linux, use:
+
+```bash
+curl -X POST http://127.0.0.1:8000/users/ \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Ada"}'
+```
+
+The response should contain an ID and the name `Ada`. Request `GET /users/` again to see the new user.
+
+You can also open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs), expand the users routes, and select **Try it out** to send a request from your browser.
+
+## What happens when a request arrives?
+
+For `GET /users/`, PyNest finds the route on `UsersController`, creates or reuses `UsersService`, calls `find_all`, and returns the result as JSON. For `POST /users/`, it first reads the JSON body, then calls the controller, which passes the data to the service.
+
+That is the basic PyNest pattern: **modules connect things, controllers handle requests, routes match URLs, and services do the work**. Continue with [modules](/docs/modules), [dependency injection](/docs/dependency-injection), and [request parameters](/docs/request-parameters) when you want to understand each piece in more depth.
+
+
+## Next steps
+
+- [Controllers](/docs/controllers)
+- [providers-services](/docs/providers-services)

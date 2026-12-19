@@ -1,0 +1,73 @@
+---
+title: Quick start
+description: Create, install, and run your first PyNest application.
+---
+
+In this guide, you will create a project and run its starter API. First complete [Installation](/docs/installation) so the `pynest` command is installed and your virtual environment is active. Keep that same terminal open while following this guide.
+
+## 1. Create a project
+
+From the projects folder you created during installation, run:
+
+```bash
+pynest new my-api
+cd my-api
+```
+
+`my-api` is the folder name. Python package names cannot contain hyphens, so PyNest uses `my_api` inside the project.
+
+## 2. Install the project's dependencies
+
+```bash
+pip install -e ".[dev]"
+```
+
+This installs the project and its dependencies into the active virtual environment. The `-e` option means edits to your project code take effect without reinstalling it. The `[dev]` extra includes tools such as `pytest` for the generated example test.
+
+## 3. Start the server
+
+```bash
+uvicorn my_api.main:app --reload --app-dir src
+```
+
+Here, `my_api.main:app` means “import the `app` object from `src/my_api/main.py`.” `--reload` restarts the server when you edit files, which is useful while developing.
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) to see the starter response. The modular template also includes `GET /users/`, `POST /users/`, and `GET /products/`. Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to try the API in FastAPI's interactive API page.
+
+Stop the server with `Ctrl+C` in the terminal.
+
+## What did PyNest create?
+
+```text
+my-api/
+├── src/my_api/
+│   ├── main.py                 # Creates the web application
+│   ├── app_module.py           # Composes feature modules
+│   ├── users/                  # Users module, controller, and service
+│   └── products/               # Products module, controller, and service
+├── tests/test_app.py           # Example endpoint tests
+├── .env.example                # Example environment settings
+└── pyproject.toml              # Project name and dependencies
+```
+
+The `src` folder holds your application code. `main.py` loads the root `AppModule`; `app_module.py` imports the feature modules. Inside each feature, its module registers its controller and service. See [Project structure](/docs/project-structure) for how those pieces fit together. To use a minimal one-file starter instead, create the project with `pynest new my-api --template simple`.
+
+## Run the generated example test
+
+Stop the development server or open another terminal with the project's virtual environment active, then run:
+
+```bash
+pytest
+```
+
+The generated test makes a request to the root route and checks its response. Add tests under `tests/` as you add features.
+
+## Next: connect a feature and make it real
+
+First see [Connect features in the app module](/docs/app-setup) to understand where new modules and global components go. Then follow [Build your first feature](/docs/build-first-feature) to create a users service, controller, routes, and feature module.
+
+
+## Next steps
+
+- [project-structure](/docs/project-structure)
+- [Build your first feature](/docs/build-first-feature)

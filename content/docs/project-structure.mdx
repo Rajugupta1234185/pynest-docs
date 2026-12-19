@@ -1,0 +1,45 @@
+---
+title: Project structure
+description: Understand the files in a generated modular PyNest application.
+---
+
+The default `pynest new` project separates application setup from feature code. This keeps `main.py` small and lets each feature own its routes and business logic.
+
+## A generated modular project
+
+```text
+src/my_api/
+├── main.py
+├── app_module.py
+├── users/
+│   ├── users_module.py
+│   ├── users_controller.py
+│   └── users_service.py
+└── products/
+    ├── products_module.py
+    ├── products_controller.py
+    └── products_service.py
+```
+
+`main.py` creates the ASGI application from `AppModule`. `app_module.py` composes feature modules. A feature module registers its controller and service; the controller owns HTTP routes and delegates work to the service.
+
+## How the files connect
+
+```python
+# app_module.py
+from pynest import Module
+from .users.users_module import UsersModule
+from .products.products_module import ProductsModule
+
+@Module(imports=(UsersModule, ProductsModule))
+class AppModule:
+    pass
+```
+
+Feature modules export providers when another module needs to inject them. Keep database and other shared integration setup in a module imported by the features that use it.
+
+## Next steps
+
+- [Create and run a project](/docs/quick-start)
+- [Build your first feature](/docs/build-first-feature)
+- [Modules](/docs/modules)

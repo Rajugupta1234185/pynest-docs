@@ -1,69 +1,236 @@
-import Image from "next/image";
+
+import Link from "next/link";
+
+const features = [
+  {
+    number: "01",
+    title: "Dependency Injection",
+    description:
+      "Manage application dependencies with singleton, transient, and request-scoped providers.",
+  },
+  {
+    number: "02",
+    title: "Modular Architecture",
+    description:
+      "Build maintainable applications using modules, providers, controllers, and dynamic modules.",
+  },
+  {
+    number: "03",
+    title: "Powerful HTTP Lifecycle",
+    description:
+      "Organize request processing with guards, interceptors, pipes, filters, and middleware.",
+  },
+  {
+    number: "04",
+    title: "WebSocket Gateways",
+    description:
+      "Create real-time applications with gateway lifecycle hooks, message handlers, and rooms.",
+  },
+  {
+    number: "05",
+    title: "Background Processing",
+    description:
+      "Schedule recurring jobs and build event-driven applications with the scheduler and event emitter.",
+  },
+  {
+    number: "06",
+    title: "Production Integrations",
+    description:
+      "Connect configuration, logging, databases, caching, storage, rate limiting, and health checks.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
+    <main className="min-h-screen bg-[#09090b] text-white">
+      <header className="border-b border-white/10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <Link href="/" className="text-2xl font-bold tracking-tight">
+            Py<span className="text-violet-400">Nest</span>
+          </Link>
+
+          <nav className="flex items-center gap-6 text-sm text-zinc-400">
+            <Link href="/docs" className="transition hover:text-white">
+              Documentation
+            </Link>
             <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              href="https://github.com/Rajugupta1234185/PyNest"
+              target="_blank"
+              rel="noreferrer"
+              className="transition hover:text-white"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              GitHub ↗
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <section className="relative overflow-hidden border-b border-white/10">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-violet-600/15 blur-[140px]" />
+
+        <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 py-28 lg:grid-cols-2 lg:py-36">
+          <div>
+            <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-400/10 px-4 py-2 text-sm text-violet-300">
+              <span className="h-2 w-2 rounded-full bg-violet-400" />
+              Structured Python backend development
+            </div>
+
+            <h1 className="max-w-2xl text-5xl font-bold leading-tight tracking-tight sm:text-6xl lg:text-7xl">
+              Build better
+              <span className="block text-violet-400">
+                Python backends.
+              </span>
+            </h1>
+
+            <p className="mt-7 max-w-xl text-lg leading-8 text-zinc-400">
+              A modular Python backend framework inspired by NestJS and
+              powered by FastAPI. Bring structure, scalability, and
+              developer-friendly architecture to your applications.
+            </p>
+
+            <div className="mt-10 flex flex-wrap gap-4">
+              <Link
+                href="/docs"
+                className="rounded-lg bg-violet-500 px-6 py-3.5 font-semibold text-white transition hover:bg-violet-400"
+              >
+                Explore Documentation →
+              </Link>
+
+              <a
+                href="https://github.com/Rajugupta1234185/PyNest"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:border-white/40 hover:bg-white/5"
+              >
+                View on GitHub ↗
+              </a>
+            </div>
+
+            <p className="mt-8 text-sm text-zinc-500">
+              Modular architecture · Dependency injection · FastAPI
+            </p>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114] shadow-2xl shadow-violet-950/30">
+            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
+              <span className="h-3 w-3 rounded-full bg-red-400" />
+              <span className="h-3 w-3 rounded-full bg-yellow-400" />
+              <span className="h-3 w-3 rounded-full bg-green-400" />
+              <span className="ml-3 text-xs text-zinc-500">
+                main.py
+              </span>
+            </div>
+
+            <div className="overflow-x-auto p-6 text-sm leading-8">
+              <pre className="font-mono text-zinc-300">
+                <code>
+                  <span className="text-violet-400">from</span> pynest{" "}
+                  <span className="text-violet-400">import</span>{" "}
+                  Injectable{"\n\n"}
+                  <span className="text-zinc-500">
+                    # Define application services
+                  </span>
+                  {"\n"}
+                  <span className="text-violet-400">@Injectable</span>(){"\n"}
+                  <span className="text-violet-400">class</span>{" "}
+                  <span className="text-yellow-300">UsersService</span>:{"\n"}
+                  {"    "}
+                  <span className="text-violet-400">def</span>{" "}
+                  <span className="text-blue-300">find_all</span>(self):{"\n"}
+                  {"        "}
+                  <span className="text-violet-400">return</span> [
+                  <span className="text-green-300">&quot;user-1&quot;</span>,{" "}
+                  <span className="text-green-300">&quot;user-2&quot;</span>
+                  ]{"\n\n"}
+                  <span className="text-zinc-500">
+                    # Organize your backend into modules
+                  </span>
+                  {"\n"}
+                  <span className="text-violet-400">class</span>{" "}
+                  <span className="text-yellow-300">UsersModule</span>:{"\n"}
+                  {"    "}providers = [UsersService]
+                </code>
+              </pre>
+            </div>
+
+            <div className="border-t border-white/10 px-6 py-4 text-xs text-zinc-500">
+              Structured code. Maintainable applications.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 py-24">
+        <div className="max-w-2xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet-400">
+            Framework capabilities
+          </p>
+
+          <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+            Everything you need to build structured backends.
+          </h2>
+
+          <p className="mt-5 leading-7 text-zinc-400">
+            PyNest provides the architectural building blocks needed to
+            organize and scale Python backend applications.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map((feature) => (
+            <article
+              key={feature.number}
+              className="rounded-xl border border-white/10 bg-white/[0.02] p-7 transition hover:border-violet-400/40 hover:bg-white/[0.04]"
+            >
+              <span className="font-mono text-sm text-violet-400">
+                / {feature.number}
+              </span>
+
+              <h3 className="mt-6 text-xl font-semibold">
+                {feature.title}
+              </h3>
+
+              <p className="mt-4 text-sm leading-7 text-zinc-400">
+                {feature.description}
+              </p>
+            </article>
+          ))}
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="border-y border-white/10 bg-white/[0.02]">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-6 py-20 md:flex-row md:items-center">
+          <div>
+            <h2 className="text-3xl font-bold">
+              Ready to build with PyNest?
+            </h2>
+
+            <p className="mt-4 text-zinc-400">
+              Start with the documentation and explore the framework.
+            </p>
+          </div>
+
+          <Link
+            href="/docs"
+            className="shrink-0 rounded-lg bg-violet-500 px-7 py-4 font-semibold transition hover:bg-violet-400"
+          >
+            Get Started →
+          </Link>
+        </div>
+      </section>
+
+      <footer className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-6 py-8 text-sm text-zinc-500 sm:flex-row">
+        <p>© 2026 PyNest. Open-source Python backend framework.</p>
+
+        <a
+          href="https://github.com/Rajugupta1234185/PyNest"
+          target="_blank"
+          rel="noreferrer"
+          className="transition hover:text-white"
+        >
+          GitHub ↗
+        </a>
+      </footer>
+    </main>
   );
 }

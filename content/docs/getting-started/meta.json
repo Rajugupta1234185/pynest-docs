@@ -1,0 +1,10 @@
+{
+  "title": "Getting Started",
+  "pages": [
+    "[Introduction](/docs/index)",
+    "[Installation](/docs/installation)",
+    "[Quick Start](/docs/quick-start)",
+    "[Project Structure](/docs/project-structure)",
+    "[First Application](/docs/build-first-feature)"
+  ]
+}

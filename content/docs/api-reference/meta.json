@@ -1,0 +1,11 @@
+{
+  "title": "API Reference",
+  "pages": [
+    "[Core and Modules](/docs/modules)",
+    "[Dependency Injection](/docs/dependency-injection)",
+    "[HTTP](/docs/controllers)",
+    "[WebSockets](/docs/realtime)",
+    "[Integrations](/docs/integrations)",
+    "[Swagger and OpenAPI](/docs/swagger)"
+  ]
+}

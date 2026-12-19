@@ -1,0 +1,40 @@
+---
+title: Controllers and routes
+description: Define HTTP endpoints with PyNest controller and route decorators.
+---
+
+A controller groups related routes. Its prefix is combined with each method's route path.
+
+```python
+from pynest import Controller, Get, Post
+
+@Controller("/users")
+class UsersController:
+    @Get("/")
+    async def list_users(self):
+        return []
+
+    @Post("/")
+    async def create_user(self):
+        return {"created": True}
+```
+
+PyNest provides `Get`, `Post`, `Put`, `Patch`, `Delete`, and `Sse`. Route paths are joined to the controller prefix. Handlers may be synchronous or asynchronous. Return JSON compatible values, or return a FastAPI `Response` for a custom response.
+
+## Register controllers
+
+Add controllers to a module's `controllers` tuple. Providers required by a controller should be registered in its module or imported and exported by another module.
+
+## OpenAPI metadata
+
+Use decorators such as `ApiTags`, `ApiOperation`, `ApiResponse`, `ApiQuery`, and `ApiParam` to add OpenAPI metadata to routes. Configure the FastAPI app with options such as `title` and `version`; inspect the generated schema at `/openapi.json` and the interactive UI at `/docs`.
+
+## Route conflicts
+
+Keep paths and HTTP methods unique across registered controllers. PyNest validates route definitions during app creation and reports conflicting routes rather than silently choosing one.
+
+
+## Next steps
+
+- [Request parameters](/docs/request-parameters)
+- [providers-services](/docs/providers-services)

@@ -1,0 +1,128 @@
+---
+title: MongoDB and Beanie ODM
+description: Use MongoDB's async driver directly or add Beanie document models.
+---
+
+Use the MongoDB integration directly when you want to work with collections. Add Beanie when you want document model classes and its ODM query API.
+
+## Native MongoDB collections
+
+Install the MongoDB extra, which provides PyMongo's async client:
+
+```bash
+python -m pip install "pynest-framework[mongodb]"
+```
+
+Configure the client in a module and use the MongoDB database token to construct a repository:
+
+```python
+from pynest import (
+    Module, MongoDBModule, Provider, get_mongodb_database_token,
+)
+
+
+class MongoUsersRepository:
+    def __init__(self, database):
+        self.collection = database["users"]
+
+    async def list_users(self):
+        cursor = self.collection.find({})
+        documents = await cursor.to_list(length=100)
+        return [
+            {**doc, "_id": str(doc["_id"])}
+            for doc in documents
+        ]
+
+    async def add_user(self, name: str):
+        result = await self.collection.insert_one({"name": name})
+        return {"id": str(result.inserted_id), "name": name}
+
+
+mongo_module = MongoDBModule.for_root(
+    uri="mongodb://localhost:27017",
+    database="app",
+    name="main",
+    is_global=True,
+)
+database_token = get_mongodb_database_token("main", "app")
+
+
+@Module(
+    imports=(mongo_module,),
+    providers=(
+        Provider(
+            provide=MongoUsersRepository,
+            use_factory=lambda database: MongoUsersRepository(database),
+            inject=(database_token,),
+        ),
+    ),
+    exports=(MongoUsersRepository,),
+)
+class PersistenceModule:
+    pass
+```
+
+Import `PersistenceModule` into the root module or a feature module, then inject `MongoUsersRepository` into a service/controller. The MongoDB module closes its client during application shutdown. Use `client_options` to configure PyMongo. `ping_mongodb` can check client connectivity.
+
+For multiple databases, pass their names through the `databases` option and use a separate `get_mongodb_database_token(connection_name, database_name)` for each database. Avoid returning raw BSON `ObjectId` values in JSON responses; convert them to strings or use an output model.
+
+## Beanie ODM
+
+Beanie uses MongoDB but adds typed document models and ODM methods. Install `pynest-framework[beanie]`, define your Beanie `Document` classes, and pass them to `BeanieModule`:
+
+```python
+from beanie import Document
+from pynest import BeanieModule, Module, MongoDBModule
+
+
+class UserDocument(Document):
+    name: str
+
+    class Settings:
+        name = "users"
+
+
+mongo_module = MongoDBModule.for_root(
+    uri="mongodb://localhost:27017",
+    database="app",
+    name="main",
+    is_global=True,
+)
+beanie_module = BeanieModule.for_root(
+    database="app",
+    connection_name="main",
+    document_models=(UserDocument,),
+    imports=(mongo_module,),
+)
+
+
+@Module(imports=(mongo_module, beanie_module))
+class AppModule:
+    pass
+```
+
+Beanie initializes these document models during application startup. In a provider or service, use Beanie's async document methods after startup:
+
+```python
+async def list_users():
+    return await UserDocument.find_all().to_list()
+
+
+async def add_user(name: str):
+    user = UserDocument(name=name)
+    await user.insert()
+    return user
+```
+
+The MongoDB module owns and closes the client; Beanie initializes against its selected database. Include every model used by your application in `document_models` so Beanie knows about it before requests begin.
+
+## Errors, tests, and common setup problems
+
+MongoDB driver errors propagate to the repository or service that performs the operation. Catch driver exceptions where the application can retry or translate a known failure; avoid exposing raw exception text or connection details to clients. Use an isolated MongoDB database in tests and clean up test documents between cases. Close the application lifespan after tests to verify that the integration releases its client.
+
+Check that the `connection_name` and database name used to create the module match the database token requested by the repository. With Beanie, include each document class in `document_models` and ensure the configured MongoDB module is available to `BeanieModule`. Convert BSON `ObjectId` values to strings before returning native collection results as JSON.
+
+## Next steps
+
+- [Database integrations](/docs/integrations)
+- [Database best practices](/docs/database-best-practices)

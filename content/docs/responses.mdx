@@ -1,0 +1,98 @@
+---
+title: Responses, cookies, and OpenAPI
+description: Set response status, headers, cookies, redirects, and schemas.
+---
+
+By default, PyNest converts a handler's return value to JSON. Use response decorators when you need to control HTTP metadata.
+
+```python
+from pynest import Controller, Get, Header, HttpCode
+
+
+@Controller("/status")
+class StatusController:
+    @Get("/")
+    @HttpCode(202)
+    @Header("X-Service", "pynest")
+    async def accepted(self):
+        return {"accepted": True}
+```
+
+`HttpCode(202)` changes the status from the default `200`. `Header(name, value)` adds a response header. Use `Redirect("/new-location")` to return a redirect response.
+
+## Serialize a response model
+
+`Serialize(Model)` validates and serializes a handler result through the supplied Pydantic model or typed collection:
+
+```python
+from pydantic import BaseModel
+from pynest import Controller, Get, Serialize
+
+
+class UserResponse(BaseModel):
+    id: int
+    name: str
+
+
+@Controller("/users")
+class UsersController:
+    @Get("/{user_id}")
+    @Serialize(UserResponse)
+    async def get_user(self, user_id: int):
+        return {"id": user_id, "name": "Ada", "internal_note": "hidden by schema"}
+```
+
+The response follows the model's fields, so internal fields are not returned. The handler result must satisfy the model.
+
+## Set or clear cookies
+
+Use `SetCookie` and `ClearCookie` on a controller or handler. For a session cookie, set secure options in production:
+
+```python
+from pynest import Controller, Post, SetCookie
+
+
+@Controller("/session")
+class SessionController:
+    @Post("/")
+    @SetCookie("session", "example-token", httponly=True, secure=True, samesite="lax")
+    async def create(self):
+        return {"signed_in": True}
+```
+
+`ClearCookie("session")` expires the named cookie. Cookie decorators work with ordinary JSON results. If the handler returns a custom FastAPI `Response`, set the cookie on that response using FastAPI's response API.
+
+## Return a custom FastAPI response
+
+For a response outside the decorator behavior, return a FastAPI response directly:
+
+```python
+from fastapi.responses import PlainTextResponse
+
+@Get("/text")
+async def plain_text(self):
+    return PlainTextResponse("Hello")
+```
+
+## Document the API
+
+PyNest's API decorators add metadata to FastAPI's OpenAPI schema:
+
+- `ApiTags("Users")` groups operations.
+- `ApiOperation(summary=..., description=...)` describes one route.
+- `ApiResponse(404, description=...)` documents a response.
+- `ApiQuery`, `ApiParam`, and `ApiHeader` document parameters.
+- `ApiBody` describes a request body.
+- `ApiBearerAuth` and `ApiBasicAuth` describe security schemes.
+
+Use them alongside typed request parameters. View the interactive API at `/docs` and the schema JSON at `/openapi.json` while the app is running.
+
+## Server-sent events
+
+Use `@Sse(path)` for a streamed `text/event-stream` response. The handler must return a sync or async iterable. See [WebSockets and server-sent events](/docs/realtime).
+
+
+## Next steps
+
+- [Exception filters](/docs/exception-handling)
+- [Controllers](/docs/controllers)

@@ -1,0 +1,81 @@
+---
+title: Connect features in the app module
+description: Understand app_module.py, main.py, module imports, and global components.
+---
+
+Every generated project has two important files. `app_module.py` describes the application's modules. `main.py` creates the ASGI application that Uvicorn serves. When you add a feature, you normally import its module into the root `AppModule`.
+
+## The root module
+
+For example, after generating a `users` resource, add its feature module to `src/my_api/app_module.py`:
+
+```python
+from pynest import Controller, Get, Module
+
+from .users.users_module import UsersModule
+
+
+@Controller("/")
+class AppController:
+    @Get("/")
+    async def root(self):
+        return {"message": "Welcome to PyNest!"}
+
+
+@Module(
+    controllers=(AppController,),
+    imports=(UsersModule,),
+)
+class AppModule:
+    pass
+```
+
+`imports` builds the module tree. `UsersModule` registers its controller routes and providers. If one feature needs a provider from another feature, the provider's module must export it and the consuming module must import that module.
+
+## The application entry point
+
+The generated `src/my_api/main.py` is:
+
+```python
+from pynest import Container, create_fastapi_app
+
+from .app_module import AppModule
+
+
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+)
+```
+
+Usually you leave this file as is. `Container()` is PyNest's dependency container; `modules=[AppModule]` tells it where to start. `create_fastapi_app` returns a regular FastAPI app, so Uvicorn can serve it.
+
+## Register application-wide components
+
+Pass global guards, pipes, interceptors, middleware, or exception filters to `create_fastapi_app` in `main.py`:
+
+```python
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    global_guards=[AuthenticationGuard],
+    pipes=[TrimStringsPipe],
+    interceptors=[RequestTimingInterceptor],
+    middlewares=[RequestIdMiddleware],
+    exception_filters=[ApplicationErrorFilter],
+)
+```
+
+Import each class from the file where you define it. Each list applies across registered HTTP routes. You can instead attach a component to one controller or route with decorators such as `UseGuards`, `UsePipes`, `UseInterceptors`, `UseMiddleware`, and `UseFilters`. See [request lifecycle](/docs/request-lifecycle).
+
+## Register framework modules
+
+Modules that provide framework features belong in the root module's `imports`. For example, configuration is configured with `ConfigModule.for_root(...)`; the scheduler and event emitter use `SchedulerModule` and `EventEmitterModule`. Integrations such as Redis use their `for_root(...)` configuration. Put these in `imports` and make sure their exported providers are available where you inject them.
+
+The `is_global=True` option on supported dynamic modules makes their exports available across the module tree. Without a global module, import the configured module in each module that uses its exports.
+
+
+## Next steps
+
+- [Modules](/docs/modules)
+- [project-structure](/docs/project-structure)

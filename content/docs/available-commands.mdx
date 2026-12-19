@@ -1,0 +1,24 @@
+---
+title: Available CLI commands
+description: See the project creation and component generation commands.
+---
+
+The PyNest CLI currently provides a project creation command and a component generation command.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `pynest new <name>` | Create a project using the modular template by default. |
+| `pynest new <name> --template simple` | Create the minimal single-file starter. |
+| `pynest generate <component> <name>` | Generate a controller, service, module, or resource. |
+| `pynest g <component> <name>` | Short form of `pynest generate`. |
+| `pynest --version` | Print the installed framework version. |
+| `pynest --help` | Show top-level command help. |
+
+The CLI does not currently provide migration, database, or deployment commands. Use the database integrations and your chosen external tools for those workflows.
+
+## Next steps
+
+- [Project generation](/docs/project-generation)
+- [Component generators](/docs/generators)

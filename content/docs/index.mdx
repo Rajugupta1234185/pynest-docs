@@ -1,0 +1,49 @@
+---
+title: Introduction
+description: A beginner-friendly guide to building a Python API with PyNest.
+---
+
+PyNest helps you build Python web APIs. It uses FastAPI to serve HTTP requests and adds a way to organize your code into **modules**, **controllers**, and **services**.
+
+Think of a small restaurant:
+
+- A **route** is the counter where a request arrives, like `GET /users`.
+- A **controller** is the person taking the order. It handles the request and chooses what to return.
+- A **service** does the actual work, such as finding users or saving one.
+- A **module** groups the related controller and service so PyNest can connect them.
+
+You do not need to learn every feature before starting. Follow the guides in order and you will create a small working API first.
+
+## Your first application
+
+- [Install PyNest](/docs/installation)
+- [Create and run a project](/docs/quick-start)
+- [Connect features in your app](/docs/app-setup) - understand where modules and global settings go.
+- [Build your first feature](/docs/build-first-feature) - make a users module, controller, routes, and service.
+
+Start with those four pages. You can come back to the other guides when you need a feature.
+
+## Learn the building blocks
+
+- [Core concepts](/docs/core-concepts), [modules](/docs/modules), and [dependency injection](/docs/dependency-injection)
+- [Controllers and routes](/docs/controllers), [request parameters](/docs/request-parameters), and [responses](/docs/responses)
+- [File uploads](/docs/file-uploads) and [exception filters](/docs/exception-handling)
+- [Database integrations](/docs/integrations) - ORM, ODM, native SQL, MongoDB, and custom clients.
+- [Request lifecycle](/docs/request-lifecycle)
+- [WebSockets and SSE](/docs/realtime)
+
+## Add features when you need them
+
+- [Configuration and logging](/docs/configuration-logging)
+- [Database integrations](/docs/integrations)
+- [Caching and rate limiting](/docs/cache-rate-limiting)
+- [Events and scheduling](/docs/events-scheduling)
+- [Health checks and storage](/docs/health-storage)
+
+PyNest uses FastAPI for its ASGI application. FastAPI's OpenAPI documentation is available at `/docs` when you run your application locally.
+
+
+## Next steps
+
+- [Installation](/docs/installation)
+- [Quick start](/docs/quick-start)

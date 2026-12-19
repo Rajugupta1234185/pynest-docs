@@ -1,0 +1,131 @@
+---
+title: File uploads and storage
+description: Receive uploaded files, validate them, and save them with PyNest.
+---
+
+File uploads are sent as `multipart/form-data`, not JSON. Install `python-multipart` in your application environment so FastAPI can parse multipart forms:
+
+```bash
+python -m pip install python-multipart
+```
+
+## Receive one file
+
+`UploadedFile()` binds an uploaded form field to a handler parameter. The field name defaults to `file`.
+
+```python
+from pynest import Controller, FileInterceptor, Post, UploadedFile, UseInterceptors
+
+
+@Controller("/files")
+class FilesController:
+    @Post("/single")
+    @UseInterceptors(FileInterceptor("file"))
+    async def upload(self, file=UploadedFile()):
+        return {
+            "filename": file.filename,
+            "content_type": file.content_type,
+        }
+```
+
+The `FileInterceptor("file")` checks the form and rejects more than one uploaded file in the `file` field. `UploadedFile()` reads that field for the handler. To use a different HTML form field, use the same name in both, for example `FileInterceptor("avatar")` and `UploadedFile("avatar")`. You can set `max_size` in bytes and `allowed_types` to a list of MIME types. PyNest checks the filename, content type, and size before the handler runs.
+
+```python
+avatar=UploadedFile(
+    "avatar",
+    max_size=2_000_000,
+    allowed_types=("image/png", "image/jpeg"),
+)
+```
+
+## Receive several files
+
+Use `UploadedFiles()` for repeated form fields. The default field name is `files`; `max_size` and `allowed_types` apply to each file.
+
+```python
+from pynest import Controller, Post, UploadedFiles
+
+
+@Controller("/files")
+class FilesController:
+    @Post("/many")
+    async def upload_many(self, files=UploadedFiles("files", max_size=5_000_000)):
+        return {"count": len(files)}
+```
+
+## What the file interceptors do
+
+`FileInterceptor("file")` checks the form field and rejects requests with more than one uploaded file in that field. `FilesInterceptor("files", max_count=5)` rejects a request if more than five files are sent. Attach one to a route using `UseInterceptors`:
+
+```python
+from pynest import (
+    Controller, Post, UploadedFiles, UseInterceptors, FilesInterceptor,
+)
+
+
+@Controller("/documents")
+class DocumentsController:
+    @Post("/")
+    @UseInterceptors(FilesInterceptor("documents", max_count=5))
+    async def upload(self, documents=UploadedFiles("documents")):
+        return {"count": len(documents)}
+```
+
+The field name in the interceptor and `UploadedFiles` must match. The interceptor handles the file count; the parameter decorator handles binding and per-file validation. A missing required upload is rejected as an invalid request.
+
+## Save a file
+
+PyNest's `LocalFileStorage` implements the `Storage` interface. It writes files into an `uploads` directory by default, generates a unique stored filename, and returns that filename. Register it as a provider so a controller can receive it through dependency injection:
+
+```python
+from pynest import LocalFileStorage, Module, Provider
+from .files_controller import FilesController
+
+
+@Module(
+    providers=(
+        Provider(
+            provide=LocalFileStorage,
+            use_factory=lambda: LocalFileStorage("uploads"),
+        ),
+    ),
+    controllers=(FilesController,),
+)
+class FilesModule:
+    pass
+```
+
+Here is a controller that uses the provider to save the uploaded file:
+
+```python
+from pynest import Controller, LocalFileStorage, Post, UploadedFile
+
+
+@Controller("/files")
+class FilesController:
+    def __init__(self, storage: LocalFileStorage):
+        self.storage = storage
+
+    @Post("/single")
+    async def upload(self, file=UploadedFile()):
+        stored_name = await self.storage.save(file)
+        return {"stored_as": stored_name}
+```
+
+Put `FilesController` in the same `FilesModule`'s `controllers` tuple. Import `FilesModule` from your root `AppModule` as shown in [Connect features in the app module](/docs/app-setup). The returned storage name can be saved in your database. `delete(path)` and `exists(path)` are also asynchronous.
+
+Local storage belongs to one server instance. For multi-instance deployments or durable user files, use storage on a shared or object store. Treat client supplied filenames and MIME types as untrusted; validate file contents as appropriate for your application.
+
+## Try an upload
+
+The interactive `/docs` page provides a file picker for upload routes. Or use curl with the matching field name:
+
+```bash
+curl -F "file=@./notes.txt" http://127.0.0.1:8000/files/single
+```
+
+
+## Next steps
+
+- [Health checks and storage](/docs/health-storage)
+- [Exception filters](/docs/exception-handling)
