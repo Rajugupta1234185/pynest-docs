@@ -1,6 +1,7 @@
 {
   "title": "API Reference",
   "pages": [
+    "[App Factory and FastAPI](/docs/application-factory)",
     "[Core and Modules](/docs/modules)",
     "[Dependency Injection](/docs/dependency-injection)",
     "[HTTP](/docs/controllers)",

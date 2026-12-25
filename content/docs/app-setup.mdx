@@ -48,7 +48,7 @@ app = create_fastapi_app(
 )
 ```
 
-Usually you leave this file as is. `Container()` is PyNest's dependency container; `modules=[AppModule]` tells it where to start. `create_fastapi_app` returns a regular FastAPI app, so Uvicorn can serve it.
+`Container()` is PyNest's dependency container; `modules=[AppModule]` tells it where to start. `create_fastapi_app` returns a regular FastAPI app, so Uvicorn can serve it. Configure global request components and FastAPI options here. For the full argument list, startup behavior, request flow, and ways to extend the returned app, see [App factory and FastAPI](/docs/application-factory).
 
 ## Register application-wide components
 

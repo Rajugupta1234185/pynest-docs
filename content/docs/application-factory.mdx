@@ -1,0 +1,86 @@
+---
+title: App factory and FastAPI
+description: Understand what create_fastapi_app builds, what you can configure, and how to extend the returned FastAPI app.
+---
+
+`create_fastapi_app` is PyNest's composition point. It takes your module tree and global request components, registers decorated controllers as routes, and returns a standard FastAPI application for an ASGI server such as Uvicorn.
+
+![Diagram showing PyNest app setup and the HTTP request pipeline](/images/pynest-request-flow.svg)
+
+## What the arguments configure
+
+| Argument | What it does |
+| --- | --- |
+| `container` | Dependency container used to resolve providers, controllers, and request components. |
+| `modules` | Root module classes to register. Their imports provide the rest of the module tree. |
+| `global_guards` | Guards that run before controller and route guards on registered PyNest routes. |
+| `pipes` | Pipes that run for bound parameters on registered PyNest routes. |
+| `interceptors` | Interceptors that wrap handler execution on registered PyNest routes. |
+| `middlewares` | Middleware that wraps the request pipeline on registered PyNest routes. |
+| `exception_filters` | Exception filters available to handle errors raised in registered PyNest routes. |
+| `**fastapi_options` | Other keyword options forwarded to `FastAPI(...)`, such as `title`, `version`, or `docs_url`. PyNest owns the ASGI lifespan, so do not pass `lifespan` here. |
+
+The component lists take classes. A component can instead be attached to a controller or handler with its decorator. Middleware can also be configured on a module for matching route paths. See [app module setup](/docs/app-setup) and the guides for [guards](/docs/guards), [pipes](/docs/pipes-interceptors), [interceptors](/docs/interceptors), [middleware](/docs/middleware), and [exception filters](/docs/exception-handling).
+
+## What happens when the app is created
+
+At app creation, PyNest validates global component classes, registers the module tree, collects module middleware configuration, discovers controllers and their route decorators, and adds those routes to FastAPI. This happens when `main.py` imports and calls the factory, before the ASGI server starts serving requests.
+
+At server startup, PyNest's lifespan initializes the container and optional framework features such as WebSocket gateways, event listeners, scheduled jobs, and health services. At shutdown, it stops managed jobs and gateways and shuts down the container. Create the app once at module scope and let the ASGI server own startup and shutdown.
+
+## What happens to a request
+
+For a registered PyNest HTTP route, the order is:
+
+1. Middleware wraps the rest of the request pipeline.
+2. Global guards, then controller and route guards, decide whether to continue. A `False` result becomes HTTP 403.
+3. PyNest creates the controller, resolves request parameters, and runs pipes on bound values.
+4. Interceptors wrap the controller handler and its result.
+5. PyNest serializes the result and applies response metadata. A matching exception filter can handle an error raised in the route pipeline.
+6. Middleware receives the response as the nested pipeline unwinds.
+
+The diagram shows the main path. Request scope cleanup and SSE streaming have additional lifecycle details in [Request lifecycle](/docs/request-lifecycle).
+
+## Extend the returned FastAPI app
+
+The returned object is a real FastAPI app, so you can pass FastAPI configuration through the factory and use FastAPI's normal app methods:
+
+```python
+from fastapi import APIRouter
+from pynest import Container, create_fastapi_app
+
+from .app_module import AppModule
+
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    title="Inventory API",
+    version="1.0.0",
+    docs_url="/api-docs",
+)
+
+router = APIRouter(prefix="/internal")
+
+
+@router.get("/ping")
+async def ping():
+    return {"ok": True}
+
+
+app.include_router(router)
+```
+
+This router is a normal FastAPI route: it uses FastAPI's dependency and request behavior, not PyNest controller guards, pipes, interceptors, or exception filters. Put routes that need PyNest's module dependency injection and request pipeline in a PyNest controller instead.
+
+## Framework internals and extension points
+
+PyNest exposes the standard extension points above: module imports and providers, controller and handler decorators, module middleware configuration, and FastAPI's app methods. Attributes such as `app.state.module_registry`, `app.state.interceptor_consumer`, and `app.state.global_pipes` are useful for framework internals and debugging, but they are implementation details rather than stable application extension APIs. Build application features with modules, providers, decorators, and the documented factory arguments instead of depending on those internal state fields.
+
+There is currently no separate PyNest IDE extension that reveals or autocompletes these internals. Use the exported `pynest` API, this reference, and your editor's Python language support. The `pynest` CLI can scaffold projects and generate common components; it is not required at runtime.
+
+## Next steps
+
+- [App module setup](/docs/app-setup)
+- [Core concepts](/docs/core-concepts)
+- [Request lifecycle](/docs/request-lifecycle)
+- [API reference](/docs/api-reference)

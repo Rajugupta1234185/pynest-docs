@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 900" role="img" aria-labelledby="title desc">
+  <title id="title">How PyNest builds an app and handles an HTTP request</title>
+  <desc id="desc">At startup, PyNest registers modules, discovers controllers and routes, and prepares lifespan-managed services. For each request, middleware wraps the pipeline; guards check access; PyNest binds parameters and runs pipes; interceptors wrap the handler; the result is serialized. Exception filters handle matching errors.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#526581"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.lane{fill:#fff;stroke:#cad5e3;stroke-width:2}.title{font:700 27px system-ui,sans-serif;fill:#17243a}.label{font:600 18px system-ui,sans-serif;fill:#17243a}.small{font:15px system-ui,sans-serif;fill:#33445e}.sub{font:14px system-ui,sans-serif;fill:#42536b}.blue{fill:#e6f0ff;stroke:#3972bb}.green{fill:#e7f6ee;stroke:#34805a}.orange{fill:#fff2df;stroke:#a96817}.purple{fill:#f1eaff;stroke:#7652a4}.red{fill:#fff0ef;stroke:#b8514a}.box{stroke-width:2;rx:13}.line{fill:none;stroke:#526581;stroke-width:2.4;marker-end:url(#arrow)}.dash{stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect class="bg" width="1040" height="900" rx="20"/>
+  <text x="42" y="55" class="title">PyNest: setup once, run each request through a clear pipeline</text>
+
+  <rect x="34" y="82" width="972" height="185" class="lane" rx="18"/>
+  <text x="58" y="116" class="label">1 · App setup</text>
+  <rect x="58" y="137" width="205" height="86" class="box blue"/>
+  <text x="160" y="170" text-anchor="middle" class="label">main.py</text>
+  <text x="160" y="196" text-anchor="middle" class="small">create_fastapi_app(...)</text>
+  <path d="M263 180H315" class="line"/>
+  <rect x="325" y="137" width="205" height="86" class="box green"/>
+  <text x="427" y="170" text-anchor="middle" class="label">Module tree</text>
+  <text x="427" y="196" text-anchor="middle" class="small">controllers · providers</text>
+  <path d="M530 180H582" class="line"/>
+  <rect x="592" y="137" width="180" height="86" class="box orange"/>
+  <text x="682" y="170" text-anchor="middle" class="label">Routes</text>
+  <text x="682" y="196" text-anchor="middle" class="small">decorators → HTTP</text>
+  <path d="M772 180H824" class="line"/>
+  <rect x="834" y="137" width="145" height="86" class="box purple"/>
+  <text x="906" y="170" text-anchor="middle" class="label">FastAPI app</text>
+  <text x="906" y="196" text-anchor="middle" class="small">ASGI server</text>
+
+  <rect x="34" y="291" width="972" height="558" class="lane" rx="18"/>
+  <text x="58" y="328" class="label">2 · One HTTP request</text>
+  <rect x="435" y="350" width="170" height="58" class="box blue"/>
+  <text x="520" y="386" text-anchor="middle" class="label">Incoming request</text>
+  <path d="M520 408V435" class="line"/>
+  <rect x="367" y="444" width="306" height="58" class="box green"/>
+  <text x="520" y="480" text-anchor="middle" class="label">Middleware wraps request + response</text>
+  <path d="M520 502V529" class="line"/>
+  <rect x="367" y="538" width="306" height="58" class="box orange"/>
+  <text x="520" y="574" text-anchor="middle" class="label">Guards · allow or return 403</text>
+  <path d="M520 596V623" class="line"/>
+  <rect x="367" y="632" width="306" height="58" class="box blue"/>
+  <text x="520" y="668" text-anchor="middle" class="label">Bind parameters → run pipes</text>
+  <path d="M520 690V717" class="line"/>
+  <rect x="367" y="726" width="306" height="58" class="box purple"/>
+  <text x="520" y="762" text-anchor="middle" class="label">Interceptors wrap handler</text>
+  <path d="M520 784V811" class="line"/>
+  <rect x="435" y="820" width="170" height="0" fill="none"/>
+  <text x="520" y="836" text-anchor="middle" class="small">Handler result → serialize → response</text>
+
+  <rect x="70" y="635" width="238" height="112" class="box red"/>
+  <text x="189" y="670" text-anchor="middle" class="label">Exception filters</text>
+  <text x="189" y="697" text-anchor="middle" class="small">Handle matching errors</text>
+  <text x="189" y="721" text-anchor="middle" class="sub">otherwise error continues</text>
+  <path d="M367 660H310" class="line dash"/>
+  <path d="M673 755H748V473H683" class="line dash"/>
+  <text x="765" y="595" class="sub">middleware unwinds</text>
+  <text x="765" y="617" class="sub">after the response</text>
+</svg>
