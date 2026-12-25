@@ -1,0 +1,86 @@
+---
+title: Server-sent events (SSE)
+description: Stream one-way updates from a PyNest controller to a browser over HTTP.
+---
+
+## When to use SSE
+
+SSE keeps a normal HTTP response open and streams events from server to client. It works well for job progress, build output, notifications, and live status when the browser does not need to send application messages over the same connection. Browsers can reconnect an `EventSource` after a connection drops.
+
+Use a WebSocket when the client must send frequent messages over that same connection, or when you need room broadcasts. Use [`EventEmitter`](/docs/events-scheduling) when one backend provider needs to notify another provider inside the same process. `EventEmitter` is not a browser transport; a listener must explicitly forward data to a WebSocket or SSE connection.
+
+## Define an SSE controller
+
+Decorate a controller method with `@Sse`. SSE routes use HTTP `GET`. The method returns a synchronous or asynchronous iterable; each yielded item becomes one SSE event. `SSEvent` lets you set event metadata, while ordinary values are sent as event data.
+
+```python
+import asyncio
+
+from pynest import Controller, Module, Param, SSEvent, Sse
+
+
+@Controller("/jobs")
+class JobsController:
+    @Sse("/{job_id}/events")
+    async def watch(self, job_id: str = Param("job_id")):
+        async def stream():
+            for percent in (10, 40, 75, 100):
+                yield SSEvent(
+                    event="progress",
+                    data={"job_id": job_id, "percent": percent},
+                )
+                if percent < 100:
+                    await asyncio.sleep(1)
+
+        return stream()
+
+
+@Module(controllers=(JobsController,))
+class JobsModule:
+    pass
+```
+
+Add `JobsModule` to the application's module tree like any other feature module. PyNest sets the response media type to `text/event-stream`, disables caching and proxy buffering with response headers, and streams each yielded item. The generator is closed when the stream finishes or is cancelled. Request-scoped dependencies stay available for the lifetime of the stream.
+
+This sample emits a finite sequence to show the shape of the API. In an app, replace the loop with a source that waits for real job updates. Return an async generator; do not return a single dictionary, a `Response`, or a string as the whole stream.
+
+## Event fields
+
+`SSEvent(data=..., event=..., id=..., retry=..., comment=...)` maps to SSE protocol fields. `data` is required. Non-string data is JSON encoded. An ordinary yielded dictionary is also JSON encoded as `data`.
+
+```python
+yield SSEvent(
+    event="progress",
+    id="job-42-update-7",
+    retry=5000,
+    data={"percent": 70},
+)
+```
+
+The browser receives an event named `progress`; its `MessageEvent.lastEventId` contains the event ID. The browser uses the retry hint when reconnecting. `event`, `id`, and `comment` cannot contain line breaks; IDs cannot contain a null character; `retry` must be a non-negative integer.
+
+## Subscribe from a browser
+
+```javascript
+const source = new EventSource("/jobs/job-42/events");
+
+source.addEventListener("progress", (message) => {
+  const update = JSON.parse(message.data);
+  console.log(`${update.percent}%`);
+});
+
+source.onerror = (error) => {
+  console.error("SSE connection interrupted", error);
+};
+
+// Call this when the page no longer needs the stream.
+source.close();
+```
+
+For a named event, listen with `addEventListener("progress", ...)`. Unnamed messages use the browser's `message` event. `EventSource` reconnects automatically by default. If your endpoint needs credentials, configure the browser's `withCredentials` option and the server's CORS policy accordingly.
+
+SSE is one-way. Use a separate HTTP `POST` route for commands such as cancelling a job, while the SSE connection reports progress. If a client needs bidirectional messages, use a [WebSocket gateway](/docs/websockets/gateways).
+
+## Scaling streams
+
+An SSE stream and its generator run in the process serving that request. If jobs run in another process or updates must reach clients across several replicas, connect the stream to a shared event source such as a broker or database notification system. Keep the stream generator responsible for yielding events and closing its subscription when the client disconnects.

@@ -1,82 +1,39 @@
 ---
-title: WebSockets and server-sent events
-description: Build bidirectional WebSocket endpoints and one-way event streams.
+title: Realtime communication
+description: Choose between WebSockets, server-sent events, and in-process application events.
 ---
 
-## WebSocket gateway
+Realtime features let an application communicate without making the client repeatedly ask for updates. PyNest supports three patterns. Pick the one that matches the direction of communication and where the consumers live.
 
-A WebSocket keeps a connection open so the client and server can send messages in both directions. Declare the connection URL with `@WebSocketGateway`, mark message handlers with `@SubscribeMessage`, and add the gateway class to its module's `gateways` tuple.
+| Feature | Direction | Transport | Typical use |
+| --- | --- | --- | --- |
+| WebSocket gateway | Client and server can both send messages | Persistent WebSocket connection | Chat, collaboration, live controls |
+| Server-sent events (SSE) | Server streams to the client | Long-lived HTTP response | Progress, notifications, live status |
+| `EventEmitter` | Application code publishes to application listeners | In-process function calls | Decoupling services, audit hooks, internal notifications |
 
-```python
-from pynest import (
-    ConnectedSocket, MessageBody, Module, SubscribeMessage,
-    WebSocketGateway,
-)
+`EventEmitter` does not send anything to a browser by itself. A listener can choose to forward an application event through a WebSocket room or an SSE stream, but the application must implement that bridge.
 
+## WebSockets
 
-@WebSocketGateway("/chat")
-class ChatGateway:
-    @SubscribeMessage("send_message")
-    async def send_message(self, data=MessageBody(), client=ConnectedSocket()):
-        return {
-            "event": "message_received",
-            "data": data,
-        }
+A gateway owns one WebSocket path. Each client sends JSON messages with an `event` name, and PyNest dispatches each event to a decorated handler. A handler can return data to that same client or use rooms to broadcast to other clients.
 
+- [Create and register a gateway](/docs/websockets/gateways)
+- [Define message handlers and use guards, pipes, and interceptors](/docs/websockets/messages)
+- [Group clients and broadcast with rooms](/docs/websockets/rooms)
 
-@Module(gateways=(ChatGateway,))
-class ChatModule:
-    pass
-```
+## Server-sent events
 
-The client connects to `/chat`, then sends a JSON object with `event` and `data`, for example `{"event":"send_message","data":{"text":"Hello"}}`. PyNest calls the matching handler and sends its returned event and data back to the client. `ConnectedSocket()` supplies the connection and `MessageBody()` supplies the message data.
+SSE is a good fit when the browser only needs updates from the server. The browser uses the standard `EventSource` API; it does not send application messages on that stream. Use a normal HTTP route for client commands and SSE for the server feed when both directions are needed but a WebSocket is unnecessary.
 
-You can add `handle_connection(self, client)` and `handle_disconnect(self, client)` methods to react when a client connects or disconnects. Gateways support the PyNest guard, pipe, interceptor, and exception-filter lifecycle.
+- [Stream server-sent events from a controller](/docs/websockets/server-sent-events)
 
-## Rooms
+## Where to publish an update
 
-Subclass `WebSocketGatewayBase` to use its room helpers:
+Call a WebSocket gateway method when a connected client should receive an immediate message. Call `EventEmitter.emit(...)` from a provider when one feature should announce a fact to other application features without depending on a transport. For SSE, have the controller return an iterable that yields events; the stream must have a source that produces updates while the request remains open.
 
-```python
-from pynest import WebSocketGateway, WebSocketGatewayBase
-
-
-@WebSocketGateway("/chat")
-class ChatGateway(WebSocketGatewayBase):
-    async def send_to_room(self, room, message):
-        return await self.broadcast_to_room(
-            room,
-            event="new_message",
-            data=message,
-        )
-```
-
-The base class includes `join_room`, `leave_room`, `leave_all_rooms`, `get_rooms`, `get_room_members`, `broadcast_to_room`, and `broadcast_to_all`. A room is an in-memory group of connections for this app process.
-
-## Server-sent events (SSE)
-
-SSE streams updates from server to browser over HTTP. Use `@Sse("/events")` and return a synchronous or asynchronous iterable. Each item is encoded as an event-stream message. Unlike WebSockets, the browser does not send messages back through the same stream.
-
-```python
-from pynest import Controller, SSEvent, Sse
-
-
-@Controller("/updates")
-class UpdatesController:
-    @Sse("/events")
-    async def events(self):
-        async def stream():
-            yield SSEvent(
-                event="ready",
-                data={"message": "Connected"},
-            )
-        return stream()
-```
-
-SSE handlers must return an iterable, not a single dictionary or a FastAPI `Response`. Request-scoped dependencies remain alive until the stream ends.
-
+All three features are in-process. WebSocket rooms and `EventEmitter` listeners are local to one application instance, and the SSE generator runs in the serving process. With multiple server workers or replicas, use a shared broker or another distributed transport when an update must reach clients connected to different instances.
 
 ## Next steps
 
-- [Events and scheduled jobs](/docs/events-scheduling)
-- [Caching and rate limiting](/docs/cache-rate-limiting)
+- [Event emitters and scheduled jobs](/docs/events-scheduling)
+- [Guards and access control](/docs/guards)

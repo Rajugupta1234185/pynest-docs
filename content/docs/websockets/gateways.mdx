@@ -1,0 +1,81 @@
+---
+title: Create a WebSocket gateway
+description: Declare a WebSocket endpoint, register its gateway in a module, and handle connection lifecycle.
+---
+
+## What a gateway does
+
+A WebSocket begins as an HTTP upgrade and then stays open. A gateway is the PyNest class that owns one socket path and its message handlers. The framework discovers gateways from the `gateways` tuple on registered modules and creates their routes when the app is built.
+
+## Add a gateway to a feature module
+
+Put the gateway beside the feature it serves. Use `@WebSocketGateway` to declare its path and add the class to the module's `gateways` tuple.
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    Module,
+    SubscribeMessage,
+    WebSocketGateway,
+)
+
+
+@WebSocketGateway("/chat")
+class ChatGateway:
+    @SubscribeMessage("send_message")
+    async def send_message(
+        self,
+        body=MessageBody(),
+        client=ConnectedSocket(),
+    ):
+        # This return value is sent to this connected client.
+        return {
+            "event": "message_received",
+            "data": body,
+        }
+
+
+@Module(gateways=(ChatGateway,))
+class ChatModule:
+    pass
+```
+
+The app must include `ChatModule` in its root module tree:
+
+```python
+from pynest import Container, Module, create_fastapi_app
+from chat_module import ChatModule
+
+
+@Module(imports=(ChatModule,))
+class AppModule:
+    pass
+
+
+app = create_fastapi_app(Container(), modules=(AppModule,))
+```
+
+Start the app using the same ASGI server as the rest of your PyNest application. Clients connect to `/chat` because it is the path declared on the gateway. If two registered gateways declare the same path, app setup fails with a module definition error.
+
+## Connection lifecycle
+
+Optional `handle_connection(self, client)` and `handle_disconnect(self, client)` methods run when a connection is accepted and when it closes. They can be synchronous or asynchronous. Use these hooks for connection bookkeeping; use message handlers for application commands. A gateway may also define `on_init()` and `on_destroy()` for application startup and shutdown work.
+
+```python
+@WebSocketGateway("/presence")
+class PresenceGateway:
+    async def handle_connection(self, client):
+        print("A client connected")
+
+    async def handle_disconnect(self, client):
+        print("A client disconnected")
+```
+
+Gateway instances are created through PyNest's module registry and dependency injection. Register constructor dependencies as providers in the gateway's module or an imported module. For example, inject a presence service into the gateway constructor if connection events need to update application state.
+
+Gateway-level guards run during the connection handshake. Use them to reject a connection before it is accepted. Handler-level guards run for the corresponding incoming message. See [message handlers and request lifecycle](/docs/websockets/messages) for the per-message flow.
+
+## When to use a gateway
+
+Choose WebSockets when a client needs to send commands and receive server messages over the same long-lived connection, or when many clients need low-latency updates. For a one-way server feed, an [SSE endpoint](/docs/websockets/server-sent-events) is simpler. For communication between backend providers, use PyNest's in-process [`EventEmitter`](/docs/events-scheduling) unless the event itself must be delivered to a connected client.

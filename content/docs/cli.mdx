@@ -20,9 +20,15 @@ pynest generate controller users
 pynest generate service users
 pynest generate module users
 pynest generate resource users
+pynest generate config
+pynest generate database
 ```
 
-The shorthand `pynest g` is also available for component generation. Run `pynest generate --help` for the accepted component names and options for your installed version.
+The shorthand `pynest g` is also available. A resource generator adds its feature module to `AppModule`. The module generator does the same; if you generate a controller or service after its feature module exists, the CLI adds it to that module. If you generate a controller or service first, run the module generator afterward to collect and register the existing files.
+
+`pynest generate config` creates a global `ConfigModule` setup and adds it to `AppModule`. It also creates a local `.env` from `.env.example` when `.env` does not exist. `pynest generate database` creates a SQLAlchemy module and declarative base, registers the database module, and creates the config module if needed. Install the optional integration with `pip install "pynest-framework[sqlalchemy]"`.
+
+Run `pynest generate --help` for accepted component names and aliases.
 
 ## Generated project
 

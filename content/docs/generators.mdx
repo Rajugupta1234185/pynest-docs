@@ -12,13 +12,17 @@ pynest generate controller users
 pynest generate service users
 pynest generate module users
 pynest generate resource users
+pynest generate config
+pynest generate database
 ```
 
-The `resource` generator creates a controller, service, and module together. Generated files use PyNest decorators and a package directory with `__init__.py`. If a destination file already exists, the generator reports the conflict instead of replacing that file.
+The `resource` generator creates a controller, service, and module together, then imports the module into the root `AppModule`. The `module` generator also registers the module; if controller or service files already exist in the feature directory, it includes them in the new module. When a feature module already exists, generating its controller or service adds the component to that module automatically.
+
+`config` creates a global ConfigModule setup and local `.env` file if needed. `database` creates a SQLAlchemy database module and shared declarative base, along with configuration setup if it is missing. Install SQLAlchemy support with `pip install "pynest-framework[sqlalchemy]"`. Generated files use PyNest APIs and are never overwritten when a destination already exists.
 
 ## Short aliases
 
-`pynest g` is an alias for `pynest generate`. Component aliases are `co` for controller, `s` for service, `mo` for module, and `res` or `r` for resource. Use `pynest generate --help` to see the installed CLI's options.
+`pynest g` is an alias for `pynest generate`. Component aliases are `co` for controller, `s` for service, `mo` for module, `res` or `r` for resource, `cfg` for config, and `db` for database. The config and database generators do not take a name.
 
 ## Next steps
 

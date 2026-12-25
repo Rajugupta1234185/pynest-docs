@@ -1,6 +1,10 @@
 {
   "title": "WebSockets",
   "pages": [
-    "[WebSocket Gateways, Messages, and Rooms](/docs/realtime)"
+    "[Realtime communication overview](/docs/realtime)",
+    "[Create a gateway](/docs/websockets/gateways)",
+    "[Message handlers](/docs/websockets/messages)",
+    "[Rooms and broadcasts](/docs/websockets/rooms)",
+    "[Server-sent events](/docs/websockets/server-sent-events)"
   ]
 }

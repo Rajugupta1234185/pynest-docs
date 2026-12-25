@@ -3,7 +3,7 @@ title: Available CLI commands
 description: See the project creation and component generation commands.
 ---
 
-The PyNest CLI currently provides a project creation command and a component generation command.
+The PyNest CLI provides project creation and component generation commands.
 
 ## Commands
 
@@ -11,12 +11,14 @@ The PyNest CLI currently provides a project creation command and a component gen
 | --- | --- |
 | `pynest new <name>` | Create a project using the modular template by default. |
 | `pynest new <name> --template simple` | Create the minimal single-file starter. |
-| `pynest generate <component> <name>` | Generate a controller, service, module, or resource. |
-| `pynest g <component> <name>` | Short form of `pynest generate`. |
+| `pynest generate <component> <name>` | Generate a controller, service, module, or resource and register generated modules/components. |
+| `pynest generate config` | Generate and register ConfigModule setup. |
+| `pynest generate database` | Generate and register SQLAlchemy database module and model base. |
+| `pynest g <component> [name]` | Short form of `pynest generate`; config and database do not take a name. |
 | `pynest --version` | Print the installed framework version. |
 | `pynest --help` | Show top-level command help. |
 
-The CLI does not currently provide migration, database, or deployment commands. Use the database integrations and your chosen external tools for those workflows.
+The database generator scaffolds SQLAlchemy connection setup; it does not generate migrations. Use your chosen migration and deployment tools for those workflows. Install SQLAlchemy support with `pip install "pynest-framework[sqlalchemy]"`.
 
 ## Next steps
 

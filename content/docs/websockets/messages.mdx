@@ -1,0 +1,91 @@
+---
+title: WebSocket message handlers
+description: Define the JSON event envelope, inject the socket and message body, and protect handlers.
+---
+
+## Message shape
+
+The client sends one JSON object for each message. It must contain a non-empty string `event`; `data` is optional and becomes the message body.
+
+```json
+{"event":"send_message","data":{"text":"Hello"}}
+```
+
+Use `@SubscribeMessage("send_message")` to bind an event name to a method. `MessageBody()` provides the `data` value. `ConnectedSocket()` provides the FastAPI WebSocket object when the handler needs to accept, send, or inspect the connection directly.
+
+```python
+from pynest import ConnectedSocket, MessageBody, SubscribeMessage
+
+
+@SubscribeMessage("send_message")
+async def send_message(self, body=MessageBody(), client=ConnectedSocket()):
+    return {"event": "message_received", "data": body}
+```
+
+Return a mapping with an `event` string to choose the outgoing event name. Any other non-`None` return value is sent as `{"event": <incoming event>, "data": <return value>}`. Returning `None` sends no automatic response. For example, the handler above replies:
+
+```json
+{"event":"message_received","data":{"text":"Hello"}}
+```
+
+Use `client.send_json(...)` when the handler needs to send more than one message or control the outgoing envelope itself. Use gateway room methods for broadcasts to a group; see [rooms and broadcasts](/docs/websockets/rooms).
+
+## Handler dependencies
+
+Besides `MessageBody()` and `ConnectedSocket()`, a handler can declare a provider dependency by type. Register that provider in the gateway module or an imported module, just as for controllers and services. Do not make an unmarked, untyped required parameter: PyNest cannot determine its source and reports a module definition error during app setup.
+
+```python
+from pynest import Injectable, MessageBody, SubscribeMessage
+
+
+@Injectable()
+class ChatService:
+    async def save_message(self, body):
+        return {"id": "m-123", **body}
+
+
+class ChatGateway:
+    def __init__(self, chat_service: ChatService):
+        self.chat_service = chat_service
+
+    @SubscribeMessage("send_message")
+    async def send_message(self, body=MessageBody()):
+        saved = await self.chat_service.save_message(body)
+        return {"event": "message_saved", "data": saved}
+```
+
+Include both `ChatGateway` in `gateways=(...)` and `ChatService` in `providers=(...)` on the module that owns this feature.
+
+## Validation and request lifecycle
+
+For each received message, PyNest parses JSON, checks the envelope, finds the subscribed handler, then runs the message pipeline:
+
+1. Gateway guards marked for per-message checks and guards attached to the handler.
+2. Gateway and handler interceptors.
+3. Message pipes, including any parameter type conversion or validation configured for the handler.
+4. The handler, followed by automatic response serialization when it returns a value.
+
+Use the same guard, interceptor, pipe, and exception-filter decorators as in the HTTP part of the framework. A regular gateway guard runs during the handshake; handler guards run per message. Rate-limit guards configured for per-message operation also run per message. See [guards](/docs/guards), [validation](/docs/validation), and [interceptors](/docs/interceptors) for the general behavior of those components.
+
+Malformed JSON, a non-object message, a missing or invalid `event`, or an unknown event receives an `error` event with a message. Exceptions from handlers are sent through the configured exception filters; an unhandled error is logged and the connection remains in the receive loop.
+
+## Client example
+
+In a browser, `WebSocket` sends and receives JSON text. The client must serialize the same envelope the server expects.
+
+```javascript
+const socket = new WebSocket("ws://localhost:8000/chat");
+
+socket.addEventListener("open", () => {
+  socket.send(JSON.stringify({
+    event: "send_message",
+    data: { text: "Hello" },
+  }));
+});
+
+socket.addEventListener("message", (message) => {
+  console.log(JSON.parse(message.data));
+});
+```
+
+Use `wss://` when the deployed site uses HTTPS. A WebSocket connection is long-lived, so authenticate and authorize during the handshake and re-check permissions for sensitive messages when access can change while connected.

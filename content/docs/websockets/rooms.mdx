@@ -1,0 +1,67 @@
+---
+title: WebSocket rooms and broadcasts
+description: Put connected clients into in-memory groups and send event envelopes to rooms or all clients.
+---
+
+## What a room is
+
+A room is a named, in-memory group of WebSocket connections. Rooms are useful for chat channels, a document's collaborators, or clients watching one job. A socket can join more than one room. PyNest removes its memberships automatically when the socket disconnects.
+
+Inherit from `WebSocketGatewayBase` to get room operations on a gateway. Call `join_room` from a handler after deciding that the current client is allowed to join.
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    SubscribeMessage,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+)
+
+
+@WebSocketGateway("/chat")
+class ChatGateway(WebSocketGatewayBase):
+    @SubscribeMessage("join_room")
+    async def join(self, body=MessageBody(), client=ConnectedSocket()):
+        room = body["room"]
+        await self.join_room(client, room)
+        return {"event": "joined_room", "data": {"room": room}}
+
+    @SubscribeMessage("leave_room")
+    async def leave(self, body=MessageBody(), client=ConnectedSocket()):
+        room = body["room"]
+        await self.leave_room(client, room)
+        return {"event": "left_room", "data": {"room": room}}
+
+    @SubscribeMessage("send_room_message")
+    async def send_room_message(self, body=MessageBody()):
+        delivered = await self.broadcast_to_room(
+            body["room"],
+            event="new_message",
+            data={"text": body["text"]},
+        )
+        return {"event": "message_status", "data": {"delivered": delivered}}
+```
+
+Register `ChatGateway` in the owning module's `gateways=(ChatGateway,)` tuple. Only add authorization logic after checking the user's identity and access; a room name supplied by a client is not proof that the client may access it.
+
+## Available operations
+
+- `join_room(client, room)` adds a connected client to a room.
+- `leave_room(client, room)` removes it from one room.
+- `leave_all_rooms(client)` removes it from every room.
+- `get_rooms(client)` returns the client's room names as a `frozenset`.
+- `broadcast_to_room(room, event, data=None)` sends `{"event": event, "data": data}` to current room members.
+- `broadcast_to_all(event, data=None)` sends that envelope to every connection known by this app's room manager.
+
+Both broadcast methods return the number of clients that received the message. Failed sends are removed from the room manager. Broadcasting to an empty room returns `0`.
+
+## Broadcast from a provider
+
+Room helpers are methods on the gateway instance, so another service should not try to create its own `WebSocketGatewayBase`. Choose where the command belongs first. If only a gateway handler publishes the update, call the room method from that handler or delegate to a service and then broadcast. If unrelated backend features need to announce domain changes, publish an in-process event and have a dedicated listener forward it to the gateway or shared realtime publisher.
+
+## Deployment boundary
+
+The room manager belongs to one PyNest application process. Two worker processes do not share their connection sets or rooms. For multiple workers or replicas, publish through a shared broker and fan each broker event out to the local process's connected clients. Do not treat in-memory rooms as a durable message queue.
+
+For a server-only feed with no room membership or client messages, see [server-sent events](/docs/websockets/server-sent-events).
