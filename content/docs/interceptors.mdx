@@ -1,0 +1,75 @@
+---
+title: Interceptors
+description: Wrap controller handler execution to inspect or change results.
+---
+
+An interceptor runs around a controller handler. Implement `Interceptor.intercept(context, next_handler)`, call `next_handler()` to continue the request, then inspect or transform the returned value. Interceptors can also return early when a route should not run.
+
+## Create an interceptor
+
+```python
+from pynest import Interceptor
+
+
+class AddEnvelopeInterceptor(Interceptor):
+    async def intercept(self, context, next_handler):
+        result = await next_handler()
+        return {"data": result}
+```
+
+The execution context provides information about the current handler and request. Interceptors may be synchronous or asynchronous. If an interceptor does not need to change the result, return the result from `await next_handler()`.
+
+## Apply to one route
+
+Use `@UseInterceptors` on a handler to wrap that route:
+
+```python
+from pynest import Controller, Get, UseInterceptors
+
+
+@Controller("/status")
+class StatusController:
+    @Get("/")
+    @UseInterceptors(AddEnvelopeInterceptor)
+    async def status(self):
+        return {"ok": True}
+```
+
+The client receives `{"data": {"ok": true}}`.
+
+## Apply to a controller
+
+Put the decorator on the controller class to wrap each of its routes:
+
+```python
+@Controller("/users")
+@UseInterceptors(AddEnvelopeInterceptor)
+class UsersController:
+    @Get("/")
+    async def list_users(self):
+        return []
+```
+
+To scope an interceptor to one feature module, apply it to the module's controllers. PyNest does not have a module-wide interceptor decorator.
+
+## Register globally
+
+Pass interceptor classes through `interceptors` in the application entry point to run them for every registered controller route:
+
+```python
+from pynest import Container, create_fastapi_app
+
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    interceptors=[AddEnvelopeInterceptor],
+)
+```
+
+Pass classes rather than instances. The order is global, controller, then route; each interceptor calls the next one, and results return through the chain in reverse order. Interceptors resolve through the owning module's provider system, so register constructor dependencies in that module's `providers`.
+
+## Next steps
+
+- [Pipes and interceptors](/docs/pipes-interceptors)
+- [Request lifecycle](/docs/request-lifecycle)
+- [Dependency injection](/docs/dependency-injection)

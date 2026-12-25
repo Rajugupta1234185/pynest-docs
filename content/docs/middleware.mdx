@@ -1,33 +1,85 @@
 ---
 title: Middleware
-description: Run request and response logic around a route with PyNest middleware.
+description: Inspect requests and responses with route, controller, module, or application middleware.
 ---
 
-Middleware receives a request and a `call_next` function. It can inspect or update the request, call the next handler, and inspect or replace the response.
+Middleware receives a request and a `call_next` function. It can inspect or change the request, call the next middleware and route pipeline, then inspect or change the response. Implement `Middleware.use(request, call_next)` and return the downstream response unless you intentionally want to end the request early.
 
-## Define and apply middleware
+## Create middleware
 
 ```python
-from pynest import Controller, Get, Middleware, UseMiddleware
+from pynest import Middleware
 
-class RequestLogMiddleware(Middleware):
+
+class ResponseHeaderMiddleware(Middleware):
     async def use(self, request, call_next):
         response = await call_next(request)
         response.headers["X-App"] = "example"
         return response
+```
+
+Middleware may be synchronous or asynchronous. To short-circuit a request, return a response without calling `call_next`.
+
+## Apply to one route
+
+Use `@UseMiddleware` on a handler to run middleware for that route:
+
+```python
+from pynest import Controller, Get, UseMiddleware
+
 
 @Controller("/health")
-@UseMiddleware(RequestLogMiddleware)
 class HealthController:
     @Get("/")
+    @UseMiddleware(ResponseHeaderMiddleware)
     async def check(self):
         return {"status": "ok"}
 ```
 
-Middleware classes are instantiated through the module container, so their registered dependencies can be injected. Always return the downstream response unless the middleware intentionally short-circuits the request.
+Put `@UseMiddleware(ResponseHeaderMiddleware)` on the controller class to cover all its routes. To scope middleware to a feature module by route path, configure it on that module instead.
+
+## Configure middleware for module routes
+
+Implement `configure(self, consumer)` on a module and use `apply(...).for_routes(...)`. Route patterns support `*` as a wildcard:
+
+```python
+from pynest import Controller, Get, Module
+
+
+@Controller("/orders")
+class OrdersController:
+    @Get("/")
+    async def list_orders(self):
+        return []
+
+
+@Module(controllers=(OrdersController,))
+class OrdersModule:
+    def configure(self, consumer):
+        consumer.apply(ResponseHeaderMiddleware).for_routes("/orders/*")
+```
+
+Include `OrdersModule` in the `modules` list passed to `create_fastapi_app`. Use the complete route path, including the controller prefix.
+
+## Register globally
+
+Pass middleware classes through `middlewares` in the application entry point to run them for all registered routes:
+
+```python
+from pynest import Container, create_fastapi_app
+
+app = create_fastapi_app(
+    container=Container(),
+    modules=[AppModule],
+    middlewares=[ResponseHeaderMiddleware],
+)
+```
+
+Pass classes rather than instances. Middleware runs in this order: global, module-configured, controller, then route middleware. Each layer wraps the next one. Middleware classes are resolved through the owning module, so register constructor dependencies in that module's `providers`.
 
 ## Next steps
 
 - [Request lifecycle](/docs/request-lifecycle)
+- [Interceptors](/docs/interceptors)
 - [Controllers](/docs/controllers)
 - [Dependency injection](/docs/dependency-injection)

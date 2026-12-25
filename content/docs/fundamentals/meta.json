@@ -10,6 +10,8 @@
     "[Middleware](/docs/middleware)",
     "[Guards](/docs/guards)",
     "[Pipes and Interceptors](/docs/pipes-interceptors)",
+    "[Request Validation](/docs/validation)",
+    "[Interceptors](/docs/interceptors)",
     "[Exception Filters](/docs/exception-handling)",
     "[Request Parameters](/docs/request-parameters)",
     "[Request Lifecycle](/docs/request-lifecycle)",

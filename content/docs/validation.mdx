@@ -1,0 +1,145 @@
+---
+title: Request validation
+description: Validate request DTOs with Pydantic and PyNest pipes at route, controller, or application scope.
+---
+
+PyNest uses pipes to transform or validate values after request parameters are bound and before the controller handler runs. A common pattern is to describe a request body with a Pydantic model (a DTO) and use a pipe to validate values whose parameter annotation is that model.
+
+## Define a request DTO
+
+Use Pydantic field constraints to describe valid input. Pydantic also supports custom field and model validators when rules involve more than a basic type or constraint.
+
+```python
+# users/dto.py
+from pydantic import BaseModel, EmailStr, Field
+
+
+class CreateUserDto(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+    age: int = Field(ge=18)
+```
+
+For `EmailStr`, install the email validation dependency with `pip install email-validator`.
+
+## Create a DTO validation pipe
+
+`Pipe.transform(value, metadata)` receives each bound handler parameter. Check `metadata.annotation` so this pipe validates DTO parameters and leaves query, path, and other values alone. Convert Pydantic's `ValidationError` into an HTTP 422 response.
+
+```python
+# common/validation_pipe.py
+from fastapi import HTTPException
+from pydantic import BaseModel, ValidationError
+
+from pynest import Pipe, PipeMetadata
+
+
+class ValidationPipe(Pipe):
+    async def transform(self, value, metadata: PipeMetadata):
+        model = metadata.annotation
+        if not isinstance(model, type) or not issubclass(model, BaseModel):
+            return value
+
+        try:
+            return model.model_validate(value)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=exc.errors(include_url=False),
+            ) from exc
+```
+
+Then annotate the controller parameter with the DTO. The handler receives a validated model:
+
+```python
+from pynest import Controller, Post
+from users.dto import CreateUserDto
+
+
+@Controller("/users")
+class UsersController:
+    @Post("/")
+    async def create(self, payload: CreateUserDto):
+        return payload.model_dump()
+```
+
+## Choose where validation runs
+
+### Application-wide
+
+Pass the pipe class through `pipes` when creating the FastAPI app. It runs for every bound controller parameter, while the annotation check above limits actual DTO validation to Pydantic model parameters.
+
+```python
+from pynest import Container, create_fastapi_app
+from common.validation_pipe import ValidationPipe
+from users.users_module import UsersModule
+
+
+app = create_fastapi_app(
+    container=Container(),
+    modules=[UsersModule],
+    pipes=[ValidationPipe],
+)
+```
+
+### Controller-wide
+
+Use `@UsePipes` on a controller to validate DTO parameters in all of its handlers:
+
+```python
+from pynest import Controller, Post, UsePipes
+from common.validation_pipe import ValidationPipe
+from users.dto import CreateUserDto
+
+
+@Controller("/users")
+@UsePipes(ValidationPipe)
+class UsersController:
+    @Post("/")
+    async def create(self, payload: CreateUserDto):
+        return payload.model_dump()
+```
+
+There is no module-wide pipe decorator. To scope validation to a feature module, apply the pipe to each controller in that module; each controller's routes then share the same policy.
+
+### Route-wide
+
+Put `@UsePipes` on one handler when only that route should validate DTOs:
+
+```python
+@Controller("/users")
+class UsersController:
+    @Post("/")
+    @UsePipes(ValidationPipe)
+    async def create(self, payload: CreateUserDto):
+        return payload.model_dump()
+```
+
+Pass pipe classes, not instances. PyNest executes global pipes first, then controller pipes, then route pipes. Pipes can also transform values; see [Pipes and interceptors](/docs/pipes-interceptors). For request binding details, see [Request parameters](/docs/request-parameters).
+
+## Validate one DTO type only
+
+If a pipe should handle only a particular DTO, compare the annotation directly:
+
+```python
+class CreateUserValidationPipe(Pipe):
+    async def transform(self, value, metadata: PipeMetadata):
+        if metadata.annotation is not CreateUserDto:
+            return value
+
+        try:
+            return CreateUserDto.model_validate(value)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=exc.errors(include_url=False),
+            ) from exc
+```
+
+This is useful when different DTOs need different validation or transformation behavior. Register this targeted pipe at whichever scope needs it.
+
+## Next steps
+
+- [Request parameters](/docs/request-parameters)
+- [Pipes and interceptors](/docs/pipes-interceptors)
+- [Handle errors with exception filters](/docs/exception-handling)
