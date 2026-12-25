@@ -23,7 +23,7 @@ class AdminController:
 
 ## Practical safeguards
 
-- Keep secrets in environment configuration or a secret manager.
+- Keep secret keys in an untracked local `.env` file for development or your deployment's environment/secret manager in production. Load them with `ConfigModule` and read them through `ConfigService`; see [Configuration and logging](/docs/configuration-logging).
 - Validate and constrain uploaded files; do not expose a local storage path as a public URL by assumption.
 - Use HTTPS at the deployment edge and apply authorization to every sensitive route.
 - Configure rate limits for sensitive endpoints where appropriate.

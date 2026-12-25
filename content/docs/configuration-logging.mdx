@@ -18,6 +18,38 @@ class AppModule:
 
 Put local values in `.env`, and keep that file out of source control. A `.env.example` is a template; it is not itself loaded. Existing operating-system environment values take precedence by default. Set `override=True` if values from the file should replace them.
 
+## Keep secret keys out of source code
+
+For local development, put an application secret in the project-root `.env` file. The generated project ignores `.env` in `.gitignore`; commit only a `.env.example` with placeholder values. `ConfigModule` reads `.env` when you configure it, so importing it in the root module is required:
+
+```dotenv
+# .env — local only; do not commit this file
+APP_SECRET_KEY=put-a-private-development-secret-here
+```
+
+```dotenv
+# .env.example — safe to commit; replace the placeholder locally
+APP_SECRET_KEY=replace-me
+```
+
+Read the value through `ConfigService` instead of embedding it in a Python file:
+
+```python
+from pynest import ConfigService, Injectable
+
+
+@Injectable()
+class TokenService:
+    def __init__(self, config: ConfigService):
+        self.secret_key = config.get_or_raise("APP_SECRET_KEY")
+```
+
+`ConfigService` is available to this provider when `ConfigModule.for_root(..., is_global=True)` is imported by the root module, or when the module that owns `TokenService` imports the configured `ConfigModule` itself. Do not print the key or include it in logs, API responses, or error messages.
+
+In production, provide `APP_SECRET_KEY` through your hosting platform's environment or secret manager. You can disable file loading with `ConfigModule.for_root(env_file=None, is_global=True)`; `ConfigService` still reads the process environment. Do not deploy a developer `.env` file as your production secret store.
+
+For required settings, pass a `validate` function to `for_root` and fail startup when a secret is absent. Use a deployment-generated, high-entropy key for signing or encryption; do not use the example placeholder as a real key.
+
 ## Read configuration in a service
 
 ```python
