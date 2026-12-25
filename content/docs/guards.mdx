@@ -1,32 +1,146 @@
 ---
 title: Guards
-description: Allow or reject a request before the route handler runs.
+description: Protect routes with authentication, role checks, and custom access rules.
 ---
 
-A guard implements `CanActivate`. PyNest calls it before the controller handler; returning false rejects access. Authentication itself is not built into PyNest, so an authentication layer must first populate the request state used by a guard.
+A guard decides whether a request may continue to a controller handler. Implement `CanActivate.can_activate(context)` and return `True` to allow the request or `False` to reject it. A rejected request receives HTTP 403. Guards run before the controller is created and before pipes and interceptors.
 
-## Create a guard
+The execution context gives a guard information about the route and request. Use `context.switch_to_http().get_request()` to access the HTTP request, `context.get_handler()` for the route handler, `context.get_class()` for the controller, and `context.get_metadata(key, default)` to read metadata from the handler or controller.
+
+## Apply a guard to a route or controller
+
+Use `@UseGuards` on one handler or on the controller class. A controller guard applies to each route in that controller.
 
 ```python
 from pynest import CanActivate, Controller, Get, UseGuards
 
-class HasUser(CanActivate):
-    def can_activate(self, context):
+
+class HasAuthenticatedUser(CanActivate):
+    def can_activate(self, context) -> bool:
         request = context.switch_to_http().get_request()
         return getattr(request.state, "user", None) is not None
 
+
 @Controller("/profile")
-@UseGuards(HasUser)
+@UseGuards(HasAuthenticatedUser)
 class ProfileController:
     @Get("/")
-    async def profile(self):
+    async def read_profile(self):
         return {"message": "Authenticated"}
 ```
 
-Use `RolesGuard` with the framework's `@Roles(...)` metadata for role checks. It reads `request.state.user.roles`; your authentication middleware or dependency must establish that user. Guards can also be applied to one handler.
+Authentication is not built into PyNest. Your authentication middleware or an earlier authentication guard must verify credentials and set `request.state.user` before a guard that checks that user runs.
+
+To protect only one route, move `@UseGuards(HasAuthenticatedUser)` from the class to the handler:
+
+```python
+@Controller("/profile")
+class ProfileController:
+    @Get("/")
+    @UseGuards(HasAuthenticatedUser)
+    async def read_profile(self):
+        return {"message": "Authenticated"}
+```
+
+## Use role based access control
+
+Role based access control (RBAC) grants access based on roles assigned to an authenticated user. PyNest provides `RolesGuard`. It reads required roles from `roles` metadata and compares them with `request.state.user.roles`. A user needs at least one of the listed roles. If no roles are declared, `RolesGuard` allows the request.
+
+First, ensure an authentication guard runs before `RolesGuard` and populates `request.state.user`. Then attach `RolesGuard` and role metadata to your routes:
+
+```python
+from pynest import (
+    CanActivate,
+    Controller,
+    Get,
+    Module,
+    RolesGuard,
+    SetMetadata,
+    UseGuards,
+)
+
+
+class AuthenticationGuard(CanActivate):
+    def can_activate(self, context) -> bool:
+        request = context.switch_to_http().get_request()
+        # Replace this with your application's token/session verification.
+        user = authenticate_request(request)
+        if user is None:
+            return False
+        request.state.user = user
+        return True
+
+
+@Controller("/reports")
+@UseGuards(AuthenticationGuard, RolesGuard)
+class ReportsController:
+    @SetMetadata("roles", ("admin",))
+    @Get("/admin")
+    async def admin_report(self):
+        return {"report": "admin"}
+
+    @SetMetadata("roles", ("admin", "editor"))
+    @Get("/staff")
+    async def staff_report(self):
+        return {"report": "staff"}
+
+
+@Module(
+    controllers=(ReportsController,),
+    providers=(AuthenticationGuard, RolesGuard),
+)
+class ReportsModule:
+    pass
+```
+
+`authenticate_request` represents your application's authentication function; it should return a user object with a `roles` collection or return `None` when credentials are invalid. Replace it with your auth service. The module providers make the guard classes available for dependency injection. With these rules, users with `admin` can access both routes, while users with `editor` can access `/reports/staff` only.
+
+`@SetMetadata("roles", ...)` on a handler takes precedence over the same key on its controller. To set a default for the entire controller, apply `@SetMetadata("roles", ("staff",))` to the class, then override individual routes with handler metadata.
+
+## Write a custom guard
+
+Create a class that extends `CanActivate`. A guard can inspect request state, route metadata, or injected services. It may be synchronous or asynchronous. The following example denies access when the authenticated user has been disabled:
+
+```python
+from pynest import CanActivate
+
+
+class ActiveAccountGuard(CanActivate):
+    def can_activate(self, context) -> bool:
+        request = context.switch_to_http().get_request()
+        user = getattr(request.state, "user", None)
+        return user is not None and getattr(user, "is_active", False)
+```
+
+Apply it together with authentication so the user is established first:
+
+```python
+@Controller("/billing")
+@UseGuards(AuthenticationGuard, ActiveAccountGuard)
+class BillingController:
+    @Get("/")
+    async def list_invoices(self):
+        return []
+```
+
+Guards execute in the order they are listed. PyNest stops at the first guard that returns `False`. Guard classes that need dependencies should be listed in the owning module's `providers`.
+
+## Register guards globally
+
+Pass guards through `global_guards` in the application entry point to run them for all registered routes:
+
+```python
+app = create_fastapi_app(
+    container=Container(),
+    modules=[ReportsModule],
+    global_guards=[AuthenticationGuard],
+)
+```
+
+Global guards run before controller and route guards, so use this for checks that should apply across the application. Public routes bypass controller and route guards, but global guards still run; a global authentication guard must explicitly recognize `@Public()` if public access should skip authentication.
 
 ## Next steps
 
-- [Request lifecycle](/docs/request-lifecycle)
 - [Security guidance](/docs/security)
-- [Controllers](/docs/controllers)
+- [Request lifecycle](/docs/request-lifecycle)
+- [Dependency injection](/docs/dependency-injection)
