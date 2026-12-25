@@ -30,12 +30,78 @@ Return a mapping with an `event` string to choose the outgoing event name. Any o
 
 Use `client.send_json(...)` when the handler needs to send more than one message or control the outgoing envelope itself. Use gateway room methods for broadcasts to a group; see [rooms and broadcasts](/docs/websockets/rooms).
 
+## Where an incoming message goes
+
+`@SubscribeMessage("send_message")` is the listener registration for one named event. It is placed on a method inside a class decorated with `@WebSocketGateway(...)`, and that gateway class must appear in its module's `gateways=(...)` list. When a connected client sends an envelope with that event name, PyNest calls the matching method. There is no separate `@OnMessage` decorator and `@SubscribeMessage` on a plain, unregistered class does not create a route.
+
+```text
+client sends JSON {event, data}
+        -> PyNest reads and parses one message
+        -> event name selects @SubscribeMessage(event) method
+        -> MessageBody() receives data; ConnectedSocket() receives this client
+        -> handler return is sent to this client (unless it returns None)
+```
+
+Each call to a handler is one incoming WebSocket message, not a new HTTP request. `MessageBody()` receives only the envelope's `data` value. Add one decorated method for every event the gateway accepts. For example, `@SubscribeMessage("typing")` can handle typing updates while `@SubscribeMessage("send_message")` handles chat messages.
+
+## Sending messages
+
+There are three common ways to send data:
+
+1. **Reply to the client that sent the message:** return a value from its handler. Return `{"event": "saved", "data": result}` to select the event name, or return an ordinary value to reuse the incoming event name.
+2. **Send additional data to that same connection:** inject `client=ConnectedSocket()` and call `await client.send_json({"event": "notice", "data": ...})`. A direct send is separate from the handler's automatic return response.
+3. **Send to a group:** inherit from `WebSocketGatewayBase` and call `broadcast_to_room(...)` or `broadcast_to_all(...)`.
+
+```python
+@SubscribeMessage("send_message")
+async def send_message(self, body=MessageBody(), client=ConnectedSocket()):
+    await client.send_json({
+        "event": "message_received",
+        "data": body,
+    })
+    # Return None so PyNest does not send a second automatic response.
+```
+
+## Observing messages
+
+To observe every **recognized, decorated handler call** on a gateway, attach an interceptor to the gateway class. Its context provides the event name, parsed data, and socket. The interceptor can log before and after the handler and inspect the handler's return value:
+
+```python
+from pynest import Interceptor, UseInterceptors
+
+
+class MessageLogInterceptor(Interceptor):
+    async def intercept(self, context, next_handler):
+        ws = context.switch_to_websocket()
+        print("incoming", ws.get_event(), ws.get_data())
+
+        result = await next_handler()
+        print("handler result", result)
+        return result
+
+
+@WebSocketGateway("/chat")
+@UseInterceptors(MessageLogInterceptor)
+class ChatGateway:
+    ...
+```
+
+Register `MessageLogInterceptor` in the gateway module's `providers`. The gateway-level interceptor runs around each subscribed message handler. A handler-level `@UseInterceptors(...)` can add an interceptor for only one event. App-level HTTP interceptors passed to `create_fastapi_app(interceptors=...)` are not automatically applied to WebSocket messages.
+
+This interceptor sees parsed messages only after PyNest has found a matching `@SubscribeMessage` handler. It does not receive malformed JSON or unknown event names. It sees the handler's return value before PyNest wraps it in the outgoing `{event, data}` envelope; it does not observe direct `client.send_json(...)` calls or room broadcasts. The framework currently has no single catch-all hook for every raw inbound frame and every outbound frame. Log those sends where you make them, or publish an application event from the code that sends them.
+
 ## Handler dependencies
 
 Besides `MessageBody()` and `ConnectedSocket()`, a handler can declare a provider dependency by type. Register that provider in the gateway module or an imported module, just as for controllers and services. Do not make an unmarked, untyped required parameter: PyNest cannot determine its source and reports a module definition error during app setup.
 
 ```python
-from pynest import Injectable, MessageBody, SubscribeMessage
+from pynest import (
+    Injectable,
+    MessageBody,
+    Module,
+    SubscribeMessage,
+    WebSocketGateway,
+)
 
 
 @Injectable()
@@ -44,6 +110,7 @@ class ChatService:
         return {"id": "m-123", **body}
 
 
+@WebSocketGateway("/chat")
 class ChatGateway:
     def __init__(self, chat_service: ChatService):
         self.chat_service = chat_service
@@ -54,7 +121,18 @@ class ChatGateway:
         return {"event": "message_saved", "data": saved}
 ```
 
-Include both `ChatGateway` in `gateways=(...)` and `ChatService` in `providers=(...)` on the module that owns this feature.
+`@SubscribeMessage` only marks a handler. `@WebSocketGateway("/chat")` declares the socket endpoint, and the module must register the gateway and its injected service:
+
+```python
+@Module(
+    providers=(ChatService,),
+    gateways=(ChatGateway,),
+)
+class ChatModule:
+    pass
+```
+
+The app must then include `ChatModule` in its root module tree. The client connects to `/chat` and sends `{"event":"send_message","data":{...}}`; PyNest dispatches that event to the decorated method. See [gateway setup](/docs/websockets/gateways) for the complete app setup.
 
 ## Validation and request lifecycle
 

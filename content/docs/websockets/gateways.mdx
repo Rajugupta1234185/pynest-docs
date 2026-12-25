@@ -60,7 +60,16 @@ Start the app using the same ASGI server as the rest of your PyNest application.
 
 ## Connection lifecycle
 
-Optional `handle_connection(self, client)` and `handle_disconnect(self, client)` methods run when a connection is accepted and when it closes. They can be synchronous or asynchronous. Use these hooks for connection bookkeeping; use message handlers for application commands. A gateway may also define `on_init()` and `on_destroy()` for application startup and shutdown work.
+These four methods have different jobs:
+
+| Method | Runs when | What to use it for |
+| --- | --- | --- |
+| `on_init()` | Once when this gateway is initialized during app startup | Set up gateway-wide resources |
+| `on_destroy()` | Once when the app shuts down the gateway | Release gateway-wide resources |
+| `handle_connection(client)` | For each accepted client connection | Record or initialize that client's connection |
+| `handle_disconnect(client)` | For each accepted connection that closes | Remove that client's state |
+
+The methods can be synchronous or asynchronous. `on_init` and `on_destroy` are not per-client callbacks. For application commands and messages, use `@SubscribeMessage` handlers. The `client` argument in the connection hooks is the WebSocket object for that one connection.
 
 ```python
 @WebSocketGateway("/presence")
@@ -73,6 +82,8 @@ class PresenceGateway:
 ```
 
 Gateway instances are created through PyNest's module registry and dependency injection. Register constructor dependencies as providers in the gateway's module or an imported module. For example, inject a presence service into the gateway constructor if connection events need to update application state.
+
+The gateway is initialized once per application process, while its connection hooks run separately for each client. Do not store one client's identity or per-connection state in a mutable gateway attribute when multiple clients can connect at once; use a connection-keyed store or an appropriate provider scope.
 
 Gateway-level guards run during the connection handshake. Use them to reject a connection before it is accepted. Handler-level guards run for the corresponding incoming message. See [message handlers and request lifecycle](/docs/websockets/messages) for the per-message flow.
 
