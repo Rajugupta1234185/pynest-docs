@@ -1,0 +1,228 @@
+---
+title: WebSockets
+description: Build, authenticate, and test real-time WebSocket gateways in PyNest.
+---
+
+# WebSockets
+
+PyNest WebSocket gateways let a module handle long-lived, two-way connections. A client opens one connection to a gateway path, sends named JSON events, and can receive replies or server-initiated events over that same connection.
+
+## The parts and what they do
+
+| Part | Job |
+| --- | --- |
+| `@WebSocketGateway(path)` | Marks a class as a gateway and assigns its WebSocket URL path, such as `/chat`. |
+| Gateway class | Owns connection lifecycle hooks and event handlers. Keep transport handling here; delegate application work to injected services. |
+| `@SubscribeMessage(event)` | Maps an incoming event name to a gateway method. |
+| `MessageBody()` and `ConnectedSocket()` | Inject the incoming event's `data` value and the connected FastAPI WebSocket into a handler. |
+| Module `providers` | Registers the gateway and its dependencies with PyNest's dependency injection container. |
+| `WebSocketModule` | Provides and exports the application-scoped `WebSocketManager` so feature modules can share connection state. |
+| `WebSocketManager` | Tracks active sockets, user associations, and rooms; sends events to users, rooms, or all sockets. |
+| `WebSocketGatewayBase` | Gives a gateway convenient room methods such as `join_room()` and `broadcast_to_room()`. |
+| FastAPI integration | This is the transport adapter. PyNest registers the ASGI WebSocket route, runs guards and handlers, accepts and receives frames, and sends JSON frames. There is no separate user-created adapter class required. |
+
+The `WebSocketManager` is a registry and sender, not a listener. A client must first connect to the gateway. A gateway handler or application service can then use the manager to send an event to that connected client (or a group of connected clients).
+
+## Connection and message flow
+
+1. The client starts a WebSocket handshake for the gateway path. Handshake headers and cookies are available to guards at this point.
+2. PyNest runs gateway-level connection guards. A guard returning `False` rejects the handshake with close code `1008`; `handle_connection()` and message handlers do not run.
+3. If guards allow the connection, PyNest accepts it and registers the socket with the shared manager under the gateway path as its namespace.
+4. PyNest calls `handle_connection(websocket)` if the gateway defines it. This is a suitable place to associate an already validated identity with the socket or do connection setup.
+5. The client sends a JSON object with an `event` field. PyNest finds the matching `@SubscribeMessage` method, runs message-level framework behavior, injects its `data` as `MessageBody()`, and invokes the method.
+6. If the handler returns a mapping containing an `event` string, PyNest sends that mapping as-is. Otherwise, a non-`None` return value becomes `{"event": <incoming event>, "data": <return value>}`. Returning `None` sends no automatic reply.
+7. When the socket closes, PyNest calls `handle_disconnect(websocket)` and removes it from the manager and all rooms.
+
+The normal client-to-server frame shape is:
+
+```json
+{"event":"send_message","data":{"text":"Hello"}}
+```
+
+Server frames use the same event/data shape. A handler can return a reply, or a service can call `emit_to_user()`, `emit_to_room()`, or `broadcast_to_all()` to send an event independently of the current handler. Invalid JSON, missing event names, and unknown events produce an `error` event.
+
+## Register a gateway
+
+Register the gateway as a provider in the feature module that owns it. Import the shared WebSocket module so its manager can be injected:
+
+```python
+from pynest import Module, WebSocketModule, WebSocketManager
+
+from .chat_gateway import ChatGateway
+from .chat_service import ChatService
+
+
+@Module(
+    imports=(WebSocketModule,),
+    providers=(ChatService, ChatGateway),
+)
+class ChatModule:
+    pass
+```
+
+The root application imports the feature module. The root may also import `WebSocketModule`; PyNest uses one application-scoped manager, and feature modules that import it resolve that shared provider.
+
+## Books API example
+
+The Books API project in `testing/test-projects/booksapi` uses two gateways:
+
+- `AuthGateway` at `/auth` authenticates the connection with `AuthWebSocketGuard` and associates the accepted socket with the validated user ID.
+- `ChatGateway` at `/chat` handles `join_room` and `send_message`. Its `ChatService` uses the shared manager to emit `chat.message` to all sockets in the requested `/chat` room.
+
+The relevant shape of the chat gateway is:
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    SubscribeMessage,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+)
+
+from .chat_service import ChatService
+
+
+@WebSocketGateway("/chat")
+class ChatGateway(WebSocketGatewayBase):
+    def __init__(self, chat_service: ChatService):
+        self.chat_service = chat_service
+
+    @SubscribeMessage("join_room")
+    async def join_room_message(
+        self,
+        body=MessageBody(),
+        client=ConnectedSocket(),
+    ):
+        room = body.get("room") if isinstance(body, dict) else None
+        if not isinstance(room, str) or not room.strip():
+            return {"event": "error", "data": {"message": "room is required"}}
+        await self.join_room(client, room)
+        return {"event": "room.joined", "data": {"room": room}}
+
+    @SubscribeMessage("send_message")
+    async def send_message(
+        self,
+        body=MessageBody(),
+        client=ConnectedSocket(),
+    ):
+        if not isinstance(body, dict):
+            return {"event": "error", "data": {"message": "message body must be an object"}}
+        delivered = await self.chat_service.send_message(
+            body.get("room"), body.get("message")
+        )
+        return {
+            "event": "chat.message.sent",
+            "data": {"room": body["room"], "delivered": delivered},
+        }
+```
+
+`join_room` adds the current socket to the room and returns an acknowledgement to that socket. `send_message` delegates to `ChatService`, which calls:
+
+```python
+await websocket_manager.emit_to_room(
+    room=room,
+    event="chat.message",
+    data={"message": message},
+    namespace="/chat",
+)
+```
+
+That event is delivered to every connected socket that joined the room in the `/chat` namespace, including the sender if it joined. The handler separately returns `chat.message.sent` as an acknowledgement to the requesting socket. The delivered count is zero when nobody is in that room.
+
+## Authenticate a connection
+
+For token authentication, send the access token in the WebSocket **handshake**, before the socket is accepted. A gateway guard can read `websocket.headers` (or cookies), validate the token, and attach trusted identity data to `websocket.scope`. The connection hook can then associate the accepted socket with that identity:
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    SubscribeMessage,
+    UseGuards,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+    WebSocketManager,
+)
+
+from .auth_websocket_guard import AuthWebSocketGuard
+
+
+@WebSocketGateway("/auth")
+@UseGuards(AuthWebSocketGuard)
+class AuthGateway(WebSocketGatewayBase):
+    def __init__(self, websocket_manager: WebSocketManager):
+        self.websocket_manager = websocket_manager
+
+    async def handle_connection(self, websocket):
+        user_id = websocket.scope["booksapi.authenticated_user_id"]
+        await self.websocket_manager.associate_user(websocket, user_id)
+```
+
+The Books API guard accepts `Authorization: Bearer <access_token>` and also supports an `access_token` cookie. Never treat an unvalidated ID sent in the JSON message body as an authenticated identity.
+
+After association, code can target that user's currently connected sockets:
+
+```python
+await websocket_manager.emit_to_user(
+    user_id,
+    "notifications.new",
+    {"message": "You have an update"},
+    namespace="/auth",
+)
+```
+
+`emit_to_user()` only reaches sockets that are already connected and associated with that user. For the Books API, `POST /auth/login` returns tokens over HTTP. Its login notification cannot arrive on a socket the client has not connected yet; connect to `/auth` with the returned access token first, then trigger an action that emits to that user.
+
+## Test with Postman Desktop
+
+Start the Books API from its project directory, with its normal database and environment configuration loaded. Set `JWT_SECRET` before using auth. The login route is `POST http://127.0.0.1:8000/auth/login`; send the credentials expected by `LoginDTO`, for example:
+
+```json
+{"email":"reader@example.com","password":"your-password"}
+```
+
+Copy the `access_token` from the successful JSON response. Do not use the refresh token for the socket.
+
+In Postman Desktop:
+
+1. Create **New â†’ WebSocket Request**.
+2. Set the URL to `ws://127.0.0.1:8000/auth`.
+3. In the request **Headers** section, add `Authorization` with value `Bearer <access_token>`.
+4. Connect. A valid token should establish the connection. Postman should show the open/connected state.
+5. Send a message using the message editor, with the JSON frame below. The server replies in the response/message pane.
+
+```json
+{"event":"send_message","data":{"text":"Testing from Postman"}}
+```
+
+Expected reply:
+
+```json
+{"event":"message_received","data":{"text":"Testing from Postman"}}
+```
+
+To test chat rooms, make a second WebSocket request to `ws://127.0.0.1:8000/chat` and send:
+
+```json
+{"event":"join_room","data":{"room":"books"}}
+```
+
+Expect `room.joined`. Then send:
+
+```json
+{"event":"send_message","data":{"room":"books","message":"Hello room"}}
+```
+
+The sender gets a `chat.message.sent` acknowledgement. Every socket currently joined to `books` should also receive a `chat.message` event. Use two Postman connections to `/chat` to see delivery to another client; join both to the same room first.
+
+Try connecting to `/auth` with no header, a malformed header, or an expired/invalid access token. The connection should be rejected before `handle_connection()` runs. If a valid connection opens but no server event appears, check that the socket was already connected when the server called `emit_to_user()`, that the guard associated the same user ID used by the sender, and that the namespace matches (`/auth` here). Postman displays incoming frames in the WebSocket response/message pane; a client does not need to send a listener-registration event for server frames.
+
+## Common checks
+
+- **No route or immediate disconnect:** confirm the gateway is decorated with `@WebSocketGateway`, registered in its module's `providers`, and that the module is imported by the root application.
+- **Guard rejects every connection:** confirm the client sends the access token in the handshake header, the token is an access token, `JWT_SECRET` matches the one used to issue it, and it has not expired.
+- **Event not handled:** send valid JSON with the exact subscribed event name, such as `send_message`; event names are case-sensitive.
+- **Room emit returns zero:** ensure the receiving socket sent `join_room` and used the same room name and namespace.
+- **User emit returns zero:** ensure `associate_user()` ran for the accepted socket and the user ID and namespace match the emit call.
+- **Dependency cannot resolve:** ensure the feature module imports `WebSocketModule` and provides the gateway as well as any services/guards it injects.
