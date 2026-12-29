@@ -62,6 +62,28 @@ class ChatModule:
 
 The root application imports the feature module. The root may also import `WebSocketModule`; PyNest uses one application-scoped manager, and feature modules that import it resolve that shared provider.
 
+## Books API project layout
+
+The Books API example in `testing/test-projects/booksapi` keeps socket infrastructure shared and gateway code in the feature that owns each endpoint:
+
+```text
+src/booksapi/
+|-- auth/
+|   |-- auth_websocket_guard.py
+|   |-- auth_module.py
+|   `-- gateways/auth_gateway.py
+|-- chat/
+|   |-- chat_module.py
+|   |-- chat_service.py
+|   `-- chat_gateway.py
+|-- websocket/
+|   |-- websocket_module.py
+|   `-- websocket_manager.py
+|-- app_module.py
+`-- main.py
+```
+
+`websocket/websocket_module.py` wraps PyNest's `WebSocketModule` and exports the application-scoped `WebSocketManager`. `AuthModule` and `ChatModule` import that shared module and register their feature gateways and dependencies. The root `AppModule` imports those feature modules and `WebSocketModule`. This lets either feature inject the same manager while keeping `/auth` and `/chat` handlers beside their feature code.
 ## Books API example
 
 The Books API project in `testing/test-projects/booksapi` uses two gateways:
