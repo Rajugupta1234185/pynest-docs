@@ -1,0 +1,92 @@
+﻿---
+title: WebSocket Playground
+description: Use PyNest's optional browser client to test registered WebSocket gateways.
+---
+
+# WebSocket Playground
+
+The WebSocket Playground is an optional browser client for the WebSocket gateways registered in your PyNest application. It discovers gateway paths and their `@SubscribeMessage` event names, opens a normal browser WebSocket connection to the selected gateway, sends JSON event frames, and displays connection activity and incoming frames. It uses the existing gateway runtime and does not add another server-side socket manager or gateway listener.
+
+## Enable the playground
+
+Enable it in the root module with `WebSocketModule.for_root()`. Feature modules can continue importing `WebSocketModule` directly, as before.
+
+```python
+from pynest import Module, WebSocketModule
+
+from .chat.chat_module import ChatModule
+from .auth.auth_module import AuthModule
+
+
+@Module(
+    imports=(
+        AuthModule,
+        ChatModule,
+        WebSocketModule.for_root(
+            playground=True,
+            playground_path="/websocket",
+        ),
+    ),
+)
+class AppModule:
+    pass
+```
+
+The playground is disabled by default. Existing applications that import `WebSocketModule` without calling `for_root()` do not register the page or its metadata endpoint. A custom URL can be used:
+
+```python
+WebSocketModule.for_root(
+    playground=True,
+    playground_path="/developer/websocket",
+)
+```
+
+Start the app and open `http://localhost:8000/websocket/`. The endpoint without the final slash redirects to the page. The browser loads gateway metadata from `/websocket/api/gateways`; that endpoint is also absent when the playground is disabled. The playground path cannot overlap a registered gateway path.
+
+Treat the playground as a development tool. It is opt-in because enabling it exposes the list of gateway paths and event names to anyone who can reach the application. Disable it in production unless public access is an intentional, reviewed choice. The metadata contains only paths and event names; it does not include provider definitions, handler source, configuration, or credentials.
+
+## Discover gateways and events
+
+At application construction, PyNest reuses the gateway and handler discovery it already performs for WebSocket route registration. The playground caches a safe projection containing each gateway path and its subscribed event names. It does not instantiate or execute handlers during metadata discovery, and page refreshes do not scan gateway classes again.
+
+Select a gateway from the connection panel. Its subscribed events appear in the event explorer and in the message composer. The event checkboxes control which known event names appear in the incoming console. Incoming event names that are not declared as subscribed request events are still displayed, which is useful for server replies such as `message_received` or `chat.message`.
+
+## Connect and authenticate
+
+The playground connects directly from the browser to the URL shown in the connection panel. The default URL uses the current host and the selected gateway path, with `ws://` or `wss://` chosen to match the page. You can edit the URL and add query parameters as a JSON object. Use **Connect** and **Disconnect** to manage the browser connection. Enable **Reconnect after a drop** to retry after an unplanned disconnect.
+
+Browser WebSocket APIs do not let JavaScript set arbitrary handshake headers such as `Authorization`. The playground does not pretend to set those headers and does not weaken gateway guards. Supported browser options are:
+
+- **Existing browser cookie:** cookies that the browser permits for the WebSocket endpoint are attached automatically. The playground cannot create or override a cookie in a WebSocket handshake.
+- **Query parameter:** add a token under a parameter such as `access_token`. Your gateway guard must read and validate that query parameter. Query values can appear in proxy or access logs, so use short-lived tokens and avoid this option when URL logging is not controlled.
+- **WebSocket subprotocol:** enter one or more comma-separated protocol values. Your gateway guard must validate the offered protocols through the FastAPI WebSocket scope. The server must negotiate a protocol according to the WebSocket API; it should not echo a bearer token as an accepted subprotocol unless that is deliberately part of your protocol.
+
+These are transport options, not automatic PyNest authentication schemes. Your existing guard remains responsible for validating identity and authorization. For browser deployments, secure same-site cookies or a short-lived, purpose-limited token are generally safer than a long-lived credential in a URL. Gateways should also validate the request `Origin` when cross-origin browser connections are not expected.
+
+## Listen and send events
+
+PyNest uses raw WebSocket messages with this JSON envelope; it does not use Socket.IO:
+
+```json
+{"event":"send_message","data":{"text":"hello"}}
+```
+
+Choose one of the discovered events in the composer and enter any valid JSON value as its `data`. The playground validates JSON before sending. For example, this payload:
+
+```json
+{"room":"general","message":"hello"}
+```
+
+is sent as:
+
+```json
+{"event":"send_message","data":{"room":"general","message":"hello"}}
+```
+
+PyNest dispatches the frame to the existing `@SubscribeMessage("send_message")` handler. The browser listens to the raw WebSocket `message` event, parses the JSON envelope, and displays the envelope's event name and payload. Handler replies and server-initiated events use the same envelope. No extra listener is registered in the gateway.
+
+## Inspect the console
+
+The console records connection and disconnection, outgoing frames, incoming event frames, raw non-JSON messages, and browser-visible errors with local timestamps. Expand a payload to inspect formatted JSON. Use the copy control on an entry or clear the console when you want a clean capture. Browser WebSocket errors intentionally do not include handshake response details; inspect the server logs for rejection details such as a guard failure or rate limit.
+
+The UI inserts message content as text, not HTML. This keeps received payloads from being interpreted as markup. The playground makes no cross-origin requests on the server side; the browser opens the WebSocket directly to the URL you choose. Apply the same origin validation and authentication rules to playground connections as to other clients.

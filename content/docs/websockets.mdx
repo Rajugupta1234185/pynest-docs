@@ -250,3 +250,7 @@ Try connecting to `/auth` with no header, a malformed header, or an expired/inva
 - **Room emit returns zero:** ensure the receiving socket sent `join_room` and used the same room name and namespace.
 - **User emit returns zero:** ensure `associate_user()` ran for the accepted socket and the user ID and namespace match the emit call.
 - **Dependency cannot resolve:** ensure the feature module imports `WebSocketModule` and provides the gateway as well as any services/guards it injects.
+
+## Browser WebSocket Playground
+
+PyNest includes an optional browser-based WebSocket Playground. It discovers registered gateways and subscribed events and uses the framework's existing JSON event protocol. See [WebSocket Playground](/docs/websockets/playground) for setup, browser authentication limits, and production guidance.
