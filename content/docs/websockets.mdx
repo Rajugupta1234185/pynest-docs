@@ -23,6 +23,8 @@ PyNest WebSocket gateways let a module handle long-lived, two-way connections. A
 
 The `WebSocketManager` is a registry and sender, not a listener. A client must first connect to the gateway. A gateway handler or application service can then use the manager to send an event to that connected client (or a group of connected clients).
 
+For the full feature-module setup, manager methods, identity association, and cross-feature examples, see [WebSocket manager and modules](/docs/websockets/manager-and-modules).
+
 ## Connection and message flow
 
 1. The client starts a WebSocket handshake for the gateway path. Handshake headers and cookies are available to guards at this point.
