@@ -73,6 +73,8 @@ You can inject `CacheService` directly for application-managed values. It provid
 
 ## Rate limit a route
 
+For complete guidance on memory versus Redis storage, multi-server deployment, global guard registration, client keys, and multiple named policies, see [Rate limiting policies and storage](/docs/rate-limiting/policies-and-storage).
+
 Configure `RateLimitModule`, then attach `RateLimitGuard` and a `Throttle` policy:
 
 ```python
