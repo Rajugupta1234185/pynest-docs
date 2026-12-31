@@ -87,6 +87,10 @@ The gateway is initialized once per application process, while its connection ho
 
 Gateway-level guards run during the connection handshake. Use them to reject a connection before it is accepted. Handler-level guards run for the corresponding incoming message. See [message handlers and request lifecycle](/docs/websockets/messages) for the per-message flow.
 
+## Limit incoming messages
+
+Use `RateLimitModule` with `RateLimitGuard` and `@Throttle` to cap incoming messages before their handlers run. A gateway policy can cover all of its events, while a handler policy can override a matching named gateway policy. Configure the memory store for a single process or Redis for limits shared across application instances. See [WebSocket rate limiting](/docs/websockets/rate-limiting) for setup, identity options, and the rejection response format.
+
 ## When to use a gateway
 
 Choose WebSockets when a client needs to send commands and receive server messages over the same long-lived connection, or when many clients need low-latency updates. For a one-way server feed, an [SSE endpoint](/docs/websockets/server-sent-events) is simpler. For communication between backend providers, use PyNest's in-process [`EventEmitter`](/docs/events-scheduling) unless the event itself must be delivered to a connected client.

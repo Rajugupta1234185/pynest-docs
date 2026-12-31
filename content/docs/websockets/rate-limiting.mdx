@@ -1,0 +1,100 @@
+---
+title: WebSocket rate limiting
+description: Limit incoming gateway messages with PyNest's shared rate limit stores.
+---
+
+PyNest applies rate limits in the existing WebSocket message dispatch path, after the event is resolved and before pipes, interceptors, or the handler run. A rejected message receives the normal `{"event": "error", "data": ...}` response and the connection stays open.
+
+## Configure the rate limit module
+
+Import `RateLimitModule` in the module that owns the gateway. The memory store is process local and needs no Redis dependency:
+
+```python
+from pynest import Module, RateLimitModule, RateLimitGuard, Throttle, WebSocketGateway, SubscribeMessage, UseGuards
+
+limits = RateLimitModule.for_root(
+    limit=10,
+    ttl=60,
+    storage="memory",
+    client_identifier="ip",
+)
+
+@UseGuards(RateLimitGuard)
+@Throttle(limit=100, ttl=60, name="chat")
+@WebSocketGateway("/chat")
+class ChatGateway:
+    @SubscribeMessage("send_message")
+    async def send_message(self, body):
+        return {"accepted": True}
+
+@Module(imports=(limits,), gateways=(ChatGateway,))
+class ChatModule:
+    pass
+```
+
+Redis provides shared counters across application processes. Register the existing `RedisModule` and select the same connection name:
+
+```python
+from pynest import Module, RateLimitModule, RedisModule
+
+redis = RedisModule.for_root(url="redis://localhost:6379/0")
+limits = RateLimitModule.for_root(
+    storage="redis",
+    redis_name="default",
+    limit=10,
+    ttl=60,
+)
+
+@Module(imports=(redis, limits))
+class AppModule:
+    pass
+```
+
+Redis is optional. It is needed only when `storage="redis"` is selected. The Redis client remains owned and closed by `RedisModule`.
+
+## Gateway and handler policies
+
+Put `@Throttle(limit=..., ttl=...)` on a gateway to apply that policy to all its messages. Put it on a subscribed method to add or override a named policy for that event. Policies with different names are independent. Use matching `name` values to override a gateway policy. `@SkipThrottle()` on a handler bypasses its gateway and handler policies.
+
+```python
+@UseGuards(RateLimitGuard)
+@Throttle(limit=100, ttl=60, name="chat")
+@WebSocketGateway("/chat")
+class ChatGateway:
+    @Throttle(limit=5, ttl=60, name="chat")
+    @SubscribeMessage("send_message")
+    async def send_message(self, body):
+        ...
+
+    @SkipThrottle()
+    @SubscribeMessage("health")
+    async def health(self):
+        return {"ok": True}
+```
+
+Without an explicit `@Throttle`, the module's configured default policy applies when the guard runs. Apply `RateLimitGuard` with `@UseGuards` on the gateway or register it as an application global guard.
+
+## Client identity
+
+`client_identifier` supports `"ip"` (the default), `"connection"`, and `"user"`. User mode reads the authenticated user attached to the WebSocket scope and uses its `id` or `sub`; unauthenticated sockets fall back to a per-connection key. It does not read identity from message data. `key_func` can provide a custom synchronous or asynchronous key function when an application has a different trusted identity source.
+
+Memory counters are safe for concurrent async messages and cleaned up on expiry. They are local to one process. Use Redis when limits must be shared across workers or hosts. Redis storage uses atomic scripts and the managed Redis connection.
+
+## Rejection response
+
+The existing WebSocket error envelope includes a structured rate limit payload:
+
+```json
+{
+  "event": "error",
+  "data": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Too many requests. Please try again later.",
+    "limit": 5,
+    "remaining": 0,
+    "retry_after": 60
+  }
+}
+```
+
+Use Redis in multi-instance production deployments. Choose an identity based on authenticated server-side state where users should share a quota across connections. Keep the rate limit guard ahead of expensive message processing by attaching it at gateway level.
