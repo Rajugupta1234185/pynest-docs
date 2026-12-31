@@ -1,0 +1,64 @@
+---
+title: Redis WebSocket adapter
+description: Share WebSocket broadcasts, rooms, and user events across PyNest instances.
+---
+
+The default WebSocket manager keeps sockets and room membership in the current process. That is enough for a single instance. When a load balancer sends clients to multiple instances, each instance needs a transport for forwarding broadcasts; the Redis adapter uses Pub/Sub for that forwarding while every manager keeps its own local sockets and room membership.
+
+## Configure Redis
+
+`WebSocketModule.for_root()` uses the memory adapter by default. Select Redis and provide the existing Redis module so PyNest can inject and manage its Redis client:
+
+```python
+from pynest import Container, Module, RedisModule, WebSocketModule, create_fastapi_app
+
+redis = RedisModule.for_root(url="redis://localhost:6379/0")
+websockets = WebSocketModule.for_root(
+    adapter="redis",
+    redis=redis,
+    namespace="chat-production",
+)
+
+@Module(imports=(websockets,))
+class AppModule:
+    pass
+
+app = create_fastapi_app(Container(), modules=(AppModule,))
+```
+
+The `redis` argument also accepts a mapping with `url`, optional `name`, and optional `client_options`. This uses PyNest's `RedisModule` internally. Redis remains optional when using the default memory adapter. Applications with an existing Redis setup can pass that `RedisModule.for_root(...)` dynamic module and its configured connection name.
+
+Every instance in one application environment must use the same Redis connection and `namespace`. Use a different namespace for separate environments or applications sharing Redis.
+
+## Distributed events
+
+`WebSocketManager.broadcast_to_all()`, `emit_to_room()`, and `emit_to_user()` first deliver to local matching sockets, then publish the event for other instances. Room join and leave operations stay local; an incoming room event is delivered only to the receiving instance's local room members. `emit_to_connection()` remains local because a connection ID belongs to one manager instance.
+
+```python
+await websocket_manager.emit_to_room(
+    room="chat_123",
+    event="new_message",
+    data={"message": "Hello"},
+    namespace="/chat",
+)
+
+await websocket_manager.emit_to_user(
+    user_id="user_123",
+    event="notification",
+    data={"message": "New notification"},
+)
+```
+
+To deliver user events, associate the authenticated identity with the local connection through `WebSocketManager.associate_user()`, or use an authentication middleware that attaches an authenticated user with an `id` or `sub` to the WebSocket scope. The manager does not read identity from client message data. All authenticated connections for that user on every subscribed instance receive the event.
+
+## Delivery and lifecycle
+
+The adapter uses one namespaced Redis channel (`<namespace>:ws:events`) and a versioned JSON envelope. Each publisher includes an instance ID; the publishing manager handles local clients directly and ignores its own Redis echo, preventing duplicate delivery. Pub/Sub is transient: messages published while an instance is disconnected or not subscribed can be missed. This adapter does not persist or replay events.
+
+Redis publishing errors are logged, and local delivery still completes. A subscription that cannot start or is interrupted is logged and retried; existing WebSocket connections remain open. Shutdown cancels the listener and closes its dedicated Pub/Sub object. The normal managed Redis client remains owned and closed by `RedisModule`.
+
+Redis Pub/Sub provides best-effort fan-out, not durable delivery or exactly-once processing across network failures. Use it for live state where clients can recover or refresh. For durable business notifications, persist them separately and let clients fetch missed state after reconnecting.
+
+## Deployment
+
+Run multiple identical PyNest application instances behind the WebSocket-capable load balancer. Configure each with the same Redis URL and namespace, and keep the Redis connection private to the application network. Use distinct namespaces for staging and production. Keep the normal rate limit prefix separate; the WebSocket adapter channel is independent of rate-limit counters.
