@@ -1,0 +1,10 @@
+{
+  "title": "Django integration",
+  "pages": [
+    "index",
+    "setup",
+    "controllers-and-di",
+    "django-features",
+    "deployment"
+  ]
+}

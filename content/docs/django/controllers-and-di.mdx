@@ -1,0 +1,72 @@
+---
+title: Controllers and dependency injection
+description: Register PyNest services and controllers in Django projects.
+---
+
+Use PyNest's existing decorators and modules. The code is organized into ordinary Python files within a Django app.
+
+```python
+# shop/services/product_service.py
+from pynest import Injectable
+from shop.models import Product
+
+
+@Injectable()
+class ProductService:
+    def list_products(self):
+        return list(Product.objects.order_by("name").values("id", "name"))
+
+    def get_product(self, product_id: int):
+        return Product.objects.get(pk=product_id)
+```
+
+```python
+# shop/controllers/product_controller.py
+from django.http import HttpRequest
+from django.shortcuts import render
+from pynest import Controller, Get, Param, Request
+from shop.services.product_service import ProductService
+
+
+@Controller("/products")
+class ProductController:
+    def __init__(self, products: ProductService):
+        self.products = products
+
+    @Get("/")
+    def list_products(self):
+        return self.products.list_products()
+
+    @Get("/{product_id}")
+    def get_product(self, product_id=Param("product_id")):
+        product = self.products.get_product(int(product_id))
+        return {"id": product.id, "name": product.name}
+
+    @Get("/dashboard")
+    def dashboard(self, request: HttpRequest = Request()):
+        products = self.products.list_products()
+        return render(request, "shop/dashboard.html", {"products": products})
+```
+
+```python
+# shop/module.py
+from pynest import Module
+from shop.controllers.product_controller import ProductController
+from shop.services.product_service import ProductService
+
+
+@Module(
+    controllers=(ProductController,),
+    providers=(ProductService,),
+)
+class ShopModule:
+    pass
+```
+
+The `Request()` parameter decorator gives a controller the original Django `HttpRequest`. It retains Django's session, user, `GET`, `POST`, `FILES`, headers, cookies, and other native behavior. `CurrentUser()` can be used where only the current Django user is needed.
+
+Path, query, and JSON body parameters use PyNest's normal `Param()`, `Query()`, and `Body()` decorators. Constructor injection, module imports and exports, provider scopes, guards, pipes, interceptors, and exception filters use PyNest's normal module system. Request-scoped providers are created and closed for each request.
+
+## Responses and errors
+
+Return ordinary Python values for PyNest's JSON response handling. A native Django `HttpResponse`, `JsonResponse`, `TemplateResponse`, or streaming response is returned with its status, headers, and cookies preserved. Django `Http404` and `PermissionDenied` exceptions are passed back to Django's exception handling. PyNest exception filters run inside the PyNest route pipeline.

@@ -1,0 +1,95 @@
+---
+title: Django features with PyNest
+description: Use Django's ORM, admin, templates, forms, authentication, sessions, and static files from PyNest controllers.
+---
+
+## ORM, transactions, and migrations
+
+Import existing Django models in PyNest services. The integration does not add another ORM, connection pool, migration registry, or model discovery system.
+
+```python
+# shop/services/product_service.py
+from django.db import transaction
+from pynest import Injectable
+from shop.models import Product
+
+
+@Injectable()
+class ProductService:
+    def create(self, name: str):
+        with transaction.atomic():
+            return Product.objects.create(name=name)
+```
+
+Use Django database routers, model managers, and transactions normally. Synchronous PyNest controllers execute in a worker thread, so synchronous ORM calls stay out of Django's async event loop. In async controllers, use Django's async ORM methods or `sync_to_async` for synchronous ORM operations. Use `manage.py makemigrations` and `manage.py migrate` as usual.
+
+## Admin
+
+Keep model registration in the app's `admin.py`. The Django admin URL and authentication remain Django's:
+
+```python
+# shop/admin.py
+from django.contrib import admin
+from shop.models import Product
+
+admin.site.register(Product)
+```
+
+Keep `path("admin/", admin.site.urls)` in `urlpatterns` next to the PyNest include.
+
+## Templates
+
+Pass the original Django request to Django's `render()` or `TemplateResponse`. Django's configured template loaders, context processors, and template inheritance remain in effect:
+
+```python
+# shop/controllers/product_controller.py
+from django.http import HttpRequest
+from django.shortcuts import render
+from pynest import Controller, Get, Request
+
+
+@Controller("/dashboard")
+class DashboardController:
+    @Get("/")
+    def index(self, request: HttpRequest = Request()):
+        return render(request, "shop/dashboard.html", {"title": "Shop"})
+```
+
+```html
+{# shop/templates/shop/dashboard.html #}
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+{% endblock %}
+```
+
+## Forms, auth, and sessions
+
+Use native Django forms against the original request. Django validates fields and exposes form errors as usual:
+
+```python
+from django import forms
+from django.http import HttpRequest
+from pynest import Controller, Post, Request
+
+
+class ProductForm(forms.Form):
+    name = forms.CharField(max_length=200)
+
+
+@Controller("/products")
+class ProductFormController:
+    @Post("/submit")
+    def submit(self, request: HttpRequest = Request()):
+        form = ProductForm(request.POST)
+        if form.is_valid():
+            return {"created": True, "name": form.cleaned_data["name"]}
+        return {"created": False, "errors": form.errors.get_json_data()}
+```
+
+Django's `AuthenticationMiddleware` populates `request.user`; configured authentication backends, login, logout, and permission checks remain native. Django's `SessionMiddleware` owns session persistence. Changes to `request.session` are saved by ordinary Django middleware.
+
+## Middleware and static/media files
+
+Django middleware wraps the bridge and continues to process requests and responses. Keep CSRF, security, session, authentication, and custom middleware in the normal `MIDDLEWARE` setting. Django's static and media settings and storage backends remain unchanged; use Django's normal development or production static-file serving configuration.

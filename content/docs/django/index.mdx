@@ -1,0 +1,38 @@
+---
+title: PyNest with Django
+description: Add PyNest controllers and dependency injection to an existing Django project.
+---
+
+## Why use PyNest with Django?
+
+Django already provides a complete web platform: URL routing, middleware, authentication, sessions, forms, templates, ORM, admin, static files, and migrations. PyNest adds an application architecture for organizing controllers, services, modules, and request processing. Use the integration when you want PyNest's controller and dependency injection patterns while keeping Django as the web platform for your project.
+
+The bridge uses PyNest's existing HTTP route pipeline. Django still receives and processes each request, runs its middleware, and handles the response. Native Django views and PyNest controllers can live in the same URL configuration.
+
+## Section guide
+
+- [Project structure and installation](/docs/django/setup)
+- [Controllers, services, modules, and dependency injection](/docs/django/controllers-and-di)
+- [Django ORM, templates, forms, auth, admin, sessions, and static files](/docs/django/django-features)
+- [ASGI, WSGI, request lifecycle, and known limits](/docs/django/deployment)
+
+## Quick example
+
+```python
+# config/urls.py
+from django.urls import include, path
+from pynest import Container
+from pynest.integrations.django import create_django_app
+from shop.module import ShopModule
+
+shop_api = create_django_app(
+    container=Container(),
+    modules=(ShopModule,),
+)
+
+urlpatterns = [
+    path("api/", include(shop_api.urls)),
+]
+```
+
+Install the optional extra with `pip install "pynest-framework[django]"`. PyNest itself remains usable without Django installed.

@@ -1,0 +1,93 @@
+---
+title: Project structure and setup
+description: Install the optional Django integration and mount it in an existing Django URLConf.
+---
+
+## Install the optional extra
+
+```bash
+pip install "pynest-framework[django]"
+```
+
+Django stays optional. `import pynest` does not import Django; only importing `pynest.integrations.django` requires the extra.
+
+## Keep the Django project layout
+
+The integration fits into an ordinary Django project. Keep Django's settings, URL configuration, ASGI and WSGI entry points, models, migrations, and admin files. Put PyNest modules beside the Django app they serve.
+
+```text
+storefront/
+├── manage.py
+├── config/
+│   ├── settings.py
+│   ├── urls.py
+│   ├── asgi.py
+│   └── wsgi.py
+└── shop/
+    ├── __init__.py
+    ├── models.py
+    ├── forms.py
+    ├── admin.py
+    ├── urls.py                 # optional native Django URLs
+    ├── module.py               # PyNest module registration
+    ├── controllers/
+    │   ├── __init__.py
+    │   └── product_controller.py
+    ├── services/
+    │   ├── __init__.py
+    │   └── product_service.py
+    └── templates/
+        └── shop/
+            └── dashboard.html
+```
+
+Register Django apps and middleware normally:
+
+```python
+# config/settings.py
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "shop",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+]
+```
+
+## Mount PyNest beside native Django routes
+
+Create the PyNest application once at module scope in the URL configuration. Use `include()` so Django can continue to resolve other routes normally:
+
+```python
+# config/urls.py
+from django.contrib import admin
+from django.urls import include, path
+from pynest import Container
+from pynest.integrations.django import create_django_app
+from shop.module import ShopModule
+
+shop_api = create_django_app(
+    container=Container(),
+    modules=(ShopModule,),
+)
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("accounts/", include("django.contrib.auth.urls")),
+    path("shop/", include("shop.urls")),
+    path("api/", include(shop_api.urls)),
+]
+```
+
+The route table is built once. PyNest's provider and application lifespan starts on the first request to a PyNest route, not on every request and not from `AppConfig.ready()`.

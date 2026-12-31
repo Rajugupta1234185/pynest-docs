@@ -9,6 +9,7 @@
     "websockets",
     "task-scheduling",
     "rate-limiting",
+    "django",
     "events",
     "caching",
     "security",
