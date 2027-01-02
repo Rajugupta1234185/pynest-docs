@@ -1,0 +1,77 @@
+---
+title: Pipes and interceptors
+description: Transform request parameters with pipes and wrap handler execution with interceptors.
+---
+
+Pipes and interceptors sit at different points in the HTTP request pipeline. Pipes transform or validate resolved parameter values. Interceptors wrap the controller handler and can inspect or change its result.
+
+## Transform parameters with a pipe
+
+Implement Pipe.transform(value, metadata). A route-level pipe runs for each bound handler parameter, so check the parameter name or annotation when a pipe is intended for only one value.
+
+~~~python
+from pynest import Controller, Get, Pipe, PipeMetadata, UsePipes
+
+
+class TrimTextPipe(Pipe):
+    def transform(self, value, metadata: PipeMetadata):
+        if metadata.parameter_name != "name":
+            return value
+        return value.strip()
+
+
+@Controller("/greetings")
+class GreetingsController:
+    @Get("/")
+    @UsePipes(TrimTextPipe)
+    def greet(self, name: str):
+        return {"message": f"Hello, {name}!"}
+~~~
+
+Register pipe classes in the module that owns the controller when they have constructor dependencies or need provider lifecycle hooks. The input and parameter-binding details are covered in [Request parameters](/docs/http/request-parameters) and [Request validation](/docs/http/validation).
+
+## Wrap a handler with an interceptor
+
+An interceptor receives the execution context and a next-handler callback. Calling next_handler() runs the next interceptor or the controller. Returning without calling it short-circuits the handler.
+
+~~~python
+from pynest import Controller, Get, Interceptor, Module, UseInterceptors
+
+
+class MarkResponseInterceptor(Interceptor):
+    async def intercept(self, context, next_handler):
+        result = await next_handler()
+        if isinstance(result, dict):
+            result["processed"] = True
+        return result
+
+
+@Controller("/status")
+class StatusController:
+    @Get("/")
+    @UseInterceptors(MarkResponseInterceptor)
+    def status(self):
+        return {"status": "ok"}
+
+
+@Module(
+    controllers=(StatusController,),
+    providers=(MarkResponseInterceptor,),
+)
+class StatusModule:
+    pass
+~~~
+
+Interceptors can be registered at route, controller, or application scope. Avoid changing a response into a shape the route's clients do not expect. Use [middleware](/docs/http/middleware) for request and response processing that does not need controller metadata or handler result transformation.
+
+## Choose the right layer
+
+| Need | Use |
+| --- | --- |
+| Normalize or validate a resolved controller parameter | Pipe |
+| Wrap a handler, measure it, change its result, or short-circuit it | Interceptor |
+| Apply request and response processing around routes | Middleware |
+| Allow or deny access before the handler | Guard |
+| Convert an exception into an HTTP response | Exception filter |
+
+See the [request lifecycle](/docs/http/request-lifecycle) for the execution order and [interceptors](/docs/http/interceptors) for global and controller-level registration.

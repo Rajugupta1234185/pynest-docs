@@ -1,0 +1,34 @@
+---
+title: Django deployment and lifecycle
+description: Understand how PyNest HTTP controllers run within Django and how the bridge manages its ASGI lifecycle.
+---
+
+## WSGI and ASGI
+
+The integration exposes Django URL patterns whose view delegates an HTTP request to PyNest's ASGI application. It can be used from a Django project served by WSGI or ASGI. Existing Django wsgi.py and asgi.py entry points remain the project entry points.
+
+The bridge runs PyNest ASGI work on a dedicated persistent event loop. This keeps one PyNest lifespan context alive across Django requests, including when Django adapts async views under WSGI. Synchronous PyNest controllers run in a worker thread; asynchronous controllers run on the bridge's ASGI loop.
+
+## Startup and shutdown
+
+Create one DjangoApplication when the URLConf is imported and reuse its urls. PyNest startup occurs on the first request matched by that integration. The Django integration registers a process-exit cleanup as a fallback and also exposes an explicit async shutdown method:
+
+~~~python
+from asgiref.sync import async_to_sync
+
+async_to_sync(pynest_app.shutdown)()
+~~~
+
+Call shutdown from the hosting or test lifecycle when the application is being stopped or discarded. Do not create a new DjangoApplication for each request.
+
+## Django request and database access
+
+Django middleware runs around the URL view. The bridge passes method, path, query string, headers, cookies, body, and the Django request into PyNest's request scope. A controller parameter declared with PyNest Request() receives the original Django request, so request.user, request.session, request.POST, and request.FILES are Django objects.
+
+Keep synchronous Django ORM work in synchronous PyNest controller or provider methods; the integration runs synchronous controllers in a worker thread. If an asynchronous guard needs to evaluate Django's lazy request.user, use Django's thread-sensitive async bridge for that synchronous access. Do not pass an unevaluated synchronous QuerySet across an async boundary.
+
+The integration preserves Django exceptions such as Http404 and PermissionDenied, and maps ordinary PyNest ASGI responses back to Django HttpResponse objects. It buffers PyNest response body chunks before returning through Django. Use a native Django view for large downloads that must stream directly.
+
+## WebSockets
+
+This integration mounts HTTP controllers only. It does not add WebSockets to Django or provide Django Channels. For PyNest WebSockets, use the FastAPI application that owns the WebSocket routes and its configured WebSocket manager and adapter.

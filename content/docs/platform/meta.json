@@ -1,0 +1,4 @@
+{
+  "title": "Platform features",
+  "pages": ["index", "configuration-logging", "caching", "rate-limiting", "file-uploads", "health-storage"]
+}

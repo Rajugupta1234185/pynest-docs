@@ -1,0 +1,14 @@
+---
+title: WebSockets and real-time
+description: Choose WebSockets, server-sent events, or in-process events for real-time features.
+---
+
+PyNest supports WebSocket gateways and HTTP server-sent events. The EventEmitterModule also offers in-process application events; those events are not a durable queue and do not cross worker processes.
+
+- [Real-time communication overview](/docs/realtime/overview)
+- [Create a WebSocket gateway](/docs/realtime/websockets/gateways)
+- [Share connections and managers](/docs/realtime/websockets/manager-and-modules)
+- [Handle messages and rooms](/docs/realtime/websockets/messages)
+- [Server-sent events](/docs/realtime/server-sent-events)
+
+Choose WebSockets for two-way communication. Use SSE when clients only need a one-way stream over HTTP. Consider process boundaries before using in-memory managers or event emitters with multiple workers.

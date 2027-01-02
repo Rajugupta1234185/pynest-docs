@@ -1,0 +1,28 @@
+---
+title: Troubleshooting
+description: Diagnose project setup, module visibility, optional dependency, and deployment issues.
+---
+
+## The pynest command is not found
+
+Activate the virtual environment where PyNest is installed, or invoke the environment's script directly. Confirm installation with python -m pip show pynest-framework. The CLI is installed by the package's pynest entry point.
+
+## A provider cannot be resolved
+
+Check that the provider is listed in a module's providers and that the module is reachable from the root module through imports. A provider in an imported module is only visible to the importing module when the provider is listed in the imported module's exports.
+
+## An optional integration cannot be imported
+
+Install its matching extra, such as pynest-framework[sqlalchemy], [mongodb], [beanie], [redis], [scheduler], or [django]. The base install intentionally does not install every optional integration.
+
+## A route is missing
+
+Confirm the controller is listed in a module's controllers and the module is reachable from the modules passed to create_fastapi_app() or create_django_app(). Check the controller prefix and route decorator together; inspect /openapi.json or FastAPI's /docs for registered HTTP routes.
+
+## A process repeats a scheduled job
+
+The scheduler runs in each application process. A multi-worker server may create one scheduler per worker. Use one scheduler process or an external job system when duplicate execution is not acceptable.
+
+## Django request handling differs from FastAPI
+
+The Django integration mounts PyNest HTTP controllers but keeps Django middleware, authentication, sessions, and URL resolution in Django. Review the [Django request and deployment boundaries](/docs/integrations/django/deployment) before changing server or middleware setup.

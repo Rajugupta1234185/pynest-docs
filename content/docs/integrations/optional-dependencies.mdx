@@ -1,0 +1,33 @@
+---
+title: Optional dependencies
+description: Install only the database and platform packages required by your PyNest application.
+---
+
+The base package depends on FastAPI. Database drivers and infrastructure clients are optional extras, so applications do not need to install every supported integration.
+
+| Extra | Adds |
+| --- | --- |
+| sqlalchemy | SQLAlchemy with asyncio support |
+| postgresql | SQLAlchemy with asyncio support and asyncpg |
+| mongodb | PyMongo |
+| beanie | Beanie ODM |
+| redis | Redis Python client |
+| django | Django |
+| scheduler | croniter for cron schedules |
+| dev | Framework development and test tools |
+
+Install an extra with pip:
+
+~~~bash
+python -m pip install "pynest-framework[sqlalchemy]"
+~~~
+
+Combine extras when an application needs more than one optional integration:
+
+~~~bash
+python -m pip install "pynest-framework[postgresql,redis]"
+~~~
+
+The extra names and dependency bounds come from the framework package's pyproject.toml. The Django bridge is imported from pynest.integrations.django. SQLAlchemy, PostgreSQL, MongoDB, and Beanie module setup is described in the [database guides](/docs/database).
+
+PyNest's event emitter, base scheduler interfaces, configuration, logger, local storage, and FastAPI integration are part of the base package. The scheduler extra adds croniter for Cron expressions; Interval and Timeout do not require that extra.

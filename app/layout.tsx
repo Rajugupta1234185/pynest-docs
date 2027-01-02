@@ -4,11 +4,16 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "PyNest Documentation",
+    default: "PyNest — Python backend architecture",
     template: "%s | PyNest",
   },
   description:
-    "Official documentation for the PyNest Python backend framework.",
+    "Guides and API reference for PyNest, a modular Python backend framework built on FastAPI.",
+  openGraph: {
+    title: "PyNest",
+    description: "Structure Python backend applications with modules, dependency injection, and a clear request pipeline.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
@@ -18,16 +23,11 @@ export default function RootLayout({
 }>) {
   return (
 
-    <html
-      lang="en"
-      className="h-full antialiased"
-      suppressHydrationWarning
-      data-scroll-behavior="smooth"
-    >
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning data-scroll-behavior="smooth">
       <body className="flex min-h-screen flex-col font-sans">
         <RootProvider
           theme={{
-            defaultTheme: "dark",
+            defaultTheme: "system",
           }}
         >
           {children}

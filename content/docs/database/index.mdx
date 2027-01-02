@@ -1,0 +1,18 @@
+---
+title: Database
+description: Choose a supported database integration and understand where persistence belongs.
+---
+
+Database integrations are optional. Each integration module registers its client or session factory as a PyNest provider, which feature services can inject. Install only the driver extra you use.
+
+| Data store | PyNest integration | Guide |
+| --- | --- | --- |
+| SQL ORM and async sessions | SQLAlchemy | [SQLAlchemy and PostgreSQL](/docs/database/sql-postgresql) |
+| PostgreSQL pool and direct queries | asyncpg through PostgreSQLModule | [SQLAlchemy and PostgreSQL](/docs/database/sql-postgresql) |
+| MongoDB collections and documents | PyMongo | [MongoDB and Beanie](/docs/database/mongodb-beanie) |
+| MongoDB document models | Beanie ODM | [MongoDB and Beanie](/docs/database/mongodb-beanie) |
+| Other clients | DatabaseModule or an application provider | [Custom clients](/docs/database/custom-clients) |
+
+The framework manages the configured integration's client or pool lifecycle. It does not provide a universal repository abstraction, migration system, or transaction unit-of-work API. Repositories and transaction boundaries are application patterns built with the selected driver or ORM.
+
+For Django projects, use Django models and migrations directly through the [Django integration](/docs/integrations/django).

@@ -1,0 +1,4 @@
+{
+  "title": "WebSockets and real-time",
+  "pages": ["index", "overview", "websockets", "websockets/gateways", "websockets/manager-and-modules", "websockets/messages", "websockets/rooms", "websockets/rate-limiting", "websockets/redis-adapter", "websockets/playground", "server-sent-events"]
+}

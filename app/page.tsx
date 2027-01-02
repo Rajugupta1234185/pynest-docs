@@ -1,235 +1,114 @@
-
 import Link from "next/link";
+import { ThemeSwitch } from "fumadocs-ui/layouts/shared/slots/theme-switch";
 
 const features = [
-  {
-    number: "01",
-    title: "Dependency Injection",
-    description:
-      "Manage application dependencies with singleton, transient, and request-scoped providers.",
-  },
-  {
-    number: "02",
-    title: "Modular Architecture",
-    description:
-      "Build maintainable applications using modules, providers, controllers, and dynamic modules.",
-  },
-  {
-    number: "03",
-    title: "Powerful HTTP Lifecycle",
-    description:
-      "Organize request processing with guards, interceptors, pipes, filters, and middleware.",
-  },
-  {
-    number: "04",
-    title: "WebSocket Gateways",
-    description:
-      "Create real-time applications with gateway lifecycle hooks, message handlers, and rooms.",
-  },
-  {
-    number: "05",
-    title: "Background Processing",
-    description:
-      "Schedule recurring jobs and build event-driven applications with the scheduler and event emitter.",
-  },
-  {
-    number: "06",
-    title: "Production Integrations",
-    description:
-      "Connect configuration, logging, databases, caching, storage, rate limiting, and health checks.",
-  },
+  { title: "Modular architecture", body: "Group controllers and providers by feature. Imports and exports define which dependencies cross module boundaries.", href: "/docs/fundamentals/modules", label: "Modules" },
+  { title: "Dependency injection", body: "Register providers with explicit scopes and let PyNest resolve constructor dependencies across your module graph.", href: "/docs/fundamentals/dependency-injection", label: "Providers and scopes" },
+  { title: "HTTP request pipeline", body: "Compose guards, pipes, interceptors, middleware, and exception filters around decorated controller routes.", href: "/docs/http/request-lifecycle", label: "Request lifecycle" },
+  { title: "Database integrations", body: "Use optional SQLAlchemy, PostgreSQL, MongoDB, and Beanie modules, or keep Django in charge of its own ORM.", href: "/docs/database/overview", label: "Database guides" },
+  { title: "Real-time and jobs", body: "Build WebSocket gateways and rooms, publish in-process events, and schedule recurring work.", href: "/docs/realtime/overview", label: "Real-time guides" },
+  { title: "FastAPI and Django", body: "Create a FastAPI application with PyNest, or mount PyNest HTTP controllers inside an existing Django project.", href: "/docs/integrations", label: "Integrations" },
+];
+
+const modules = [
+  { name: "AppModule", role: "imports feature modules" },
+  { name: "UsersModule", role: "registers UsersController and UsersService" },
+  { name: "UsersController", role: "maps HTTP routes to application work" },
+  { name: "UsersService", role: "owns feature logic and injected dependencies" },
 ];
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#09090b] text-white">
-      <header className="border-b border-white/10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-2xl font-bold tracking-tight">
-            Py<span className="text-violet-400">Nest</span>
+    <main className="min-h-screen bg-fd-background text-fd-foreground">
+      <header className="border-b border-fd-border">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="PyNest home">
+            <span className="grid size-8 place-items-center rounded-md bg-emerald-700 text-sm font-bold text-white dark:bg-emerald-500 dark:text-emerald-950">P</span>
+            <span>PyNest</span>
           </Link>
-
-          <nav className="flex items-center gap-6 text-sm text-zinc-400">
-            <Link href="/docs" className="transition hover:text-white">
-              Documentation
-            </Link>
-            <a
-              href="https://github.com/Rajugupta1234185/PyNest"
-              target="_blank"
-              rel="noreferrer"
-              className="transition hover:text-white"
-            >
-              GitHub ↗
-            </a>
+          <nav className="flex items-center gap-3 text-sm sm:gap-6" aria-label="Main navigation">
+            <Link href="/docs" className="text-fd-muted-foreground transition-colors hover:text-fd-foreground">Docs</Link>
+            <Link href="/docs/getting-started/quick-start" className="hidden text-fd-muted-foreground transition-colors hover:text-fd-foreground sm:block">Quick start</Link>
+            <a href="https://github.com/Rajugupta1234185/PyNest" target="_blank" rel="noreferrer" className="hidden text-fd-muted-foreground transition-colors hover:text-fd-foreground sm:block">GitHub ↗</a>
+            <ThemeSwitch mode="light-dark-system" aria-label="Change color theme" />
           </nav>
         </div>
       </header>
 
-      <section className="relative overflow-hidden border-b border-white/10">
-        <div className="pointer-events-none absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-violet-600/15 blur-[140px]" />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 py-28 lg:grid-cols-2 lg:py-36">
+      <section className="border-b border-fd-border">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
           <div>
-            <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-400/10 px-4 py-2 text-sm text-violet-300">
-              <span className="h-2 w-2 rounded-full bg-violet-400" />
-              Structured Python backend development
-            </div>
-
-            <h1 className="max-w-2xl text-5xl font-bold leading-tight tracking-tight sm:text-6xl lg:text-7xl">
-              Build better
-              <span className="block text-violet-400">
-                Python backends.
-              </span>
-            </h1>
-
-            <p className="mt-7 max-w-xl text-lg leading-8 text-zinc-400">
-              A modular Python backend framework inspired by NestJS and
-              powered by FastAPI. Bring structure, scalability, and
-              developer-friendly architecture to your applications.
+            <p className="mb-5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">A modular Python backend framework</p>
+            <h1 className="max-w-2xl text-4xl font-semibold leading-[1.08] tracking-[-.045em] sm:text-5xl lg:text-6xl">Structure for Python backends that grow.</h1>
+            <p className="mt-6 max-w-xl text-base leading-7 text-fd-muted-foreground sm:text-lg">
+              PyNest brings modules, dependency injection, and a clear request pipeline to FastAPI applications. Keep FastAPI’s ASGI foundation while organizing code around features.
             </p>
-
-            <div className="mt-10 flex flex-wrap gap-4">
-              <Link
-                href="/docs"
-                className="rounded-lg bg-violet-500 px-6 py-3.5 font-semibold text-white transition hover:bg-violet-400"
-              >
-                Explore Documentation →
-              </Link>
-
-              <a
-                href="https://github.com/Rajugupta1234185/PyNest"
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:border-white/40 hover:bg-white/5"
-              >
-                View on GitHub ↗
-              </a>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/docs/getting-started/quick-start" className="rounded-md bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400">Get started <span aria-hidden="true">→</span></Link>
+              <a href="https://github.com/Rajugupta1234185/PyNest" target="_blank" rel="noreferrer" className="rounded-md border border-fd-border px-5 py-3 text-sm font-semibold transition-colors hover:bg-fd-muted">View on GitHub ↗</a>
             </div>
-
-            <p className="mt-8 text-sm text-zinc-500">
-              Modular architecture · Dependency injection · FastAPI
-            </p>
+            <div className="mt-9 flex flex-wrap gap-x-5 gap-y-2 text-xs text-fd-muted-foreground"><span>Python 3.11+</span><span>Built on FastAPI</span><span>Optional Django bridge</span></div>
           </div>
-
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114] shadow-2xl shadow-violet-950/30">
-            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
-              <span className="h-3 w-3 rounded-full bg-red-400" />
-              <span className="h-3 w-3 rounded-full bg-yellow-400" />
-              <span className="h-3 w-3 rounded-full bg-green-400" />
-              <span className="ml-3 text-xs text-zinc-500">
-                main.py
-              </span>
-            </div>
-
-            <div className="overflow-x-auto p-6 text-sm leading-8">
-              <pre className="font-mono text-zinc-300">
-                <code>
-                  <span className="text-violet-400">from</span> pynest{" "}
-                  <span className="text-violet-400">import</span>{" "}
-                  Injectable{"\n\n"}
-                  <span className="text-zinc-500">
-                    # Define application services
-                  </span>
-                  {"\n"}
-                  <span className="text-violet-400">@Injectable</span>(){"\n"}
-                  <span className="text-violet-400">class</span>{" "}
-                  <span className="text-yellow-300">UsersService</span>:{"\n"}
-                  {"    "}
-                  <span className="text-violet-400">def</span>{" "}
-                  <span className="text-blue-300">find_all</span>(self):{"\n"}
-                  {"        "}
-                  <span className="text-violet-400">return</span> [
-                  <span className="text-green-300">&quot;user-1&quot;</span>,{" "}
-                  <span className="text-green-300">&quot;user-2&quot;</span>
-                  ]{"\n\n"}
-                  <span className="text-zinc-500">
-                    # Organize your backend into modules
-                  </span>
-                  {"\n"}
-                  <span className="text-violet-400">class</span>{" "}
-                  <span className="text-yellow-300">UsersModule</span>:{"\n"}
-                  {"    "}providers = [UsersService]
-                </code>
-              </pre>
-            </div>
-
-            <div className="border-t border-white/10 px-6 py-4 text-xs text-zinc-500">
-              Structured code. Maintainable applications.
-            </div>
+          <div className="overflow-hidden rounded-lg border border-fd-border bg-fd-card shadow-sm">
+            <div className="flex items-center justify-between border-b border-fd-border px-4 py-3"><span className="text-xs font-medium text-fd-muted-foreground">Install PyNest</span><span className="font-mono text-[11px] text-fd-muted-foreground">pip</span></div>
+            <pre className="overflow-x-auto px-5 py-5 text-sm leading-7"><code><span className="text-fd-muted-foreground">$ </span>python -m pip install pynest-framework</code></pre>
+            <div className="border-t border-fd-border px-4 py-3 text-xs text-fd-muted-foreground">Then scaffold a modular app and run it locally.</div>
+            <pre className="overflow-x-auto border-t border-fd-border px-5 py-4 text-xs leading-6"><code>pynest new my-api{"\n"}cd my-api{"\n"}pip install -e &quot;.[dev]&quot;{"\n"}uvicorn my_api.main:app --reload --app-dir src</code></pre>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-6 py-24">
-        <div className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet-400">
-            Framework capabilities
-          </p>
-
-          <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-            Everything you need to build structured backends.
-          </h2>
-
-          <p className="mt-5 leading-7 text-zinc-400">
-            PyNest provides the architectural building blocks needed to
-            organize and scale Python backend applications.
-          </p>
-        </div>
-
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature) => (
-            <article
-              key={feature.number}
-              className="rounded-xl border border-white/10 bg-white/[0.02] p-7 transition hover:border-violet-400/40 hover:bg-white/[0.04]"
-            >
-              <span className="font-mono text-sm text-violet-400">
-                / {feature.number}
-              </span>
-
-              <h3 className="mt-6 text-xl font-semibold">
-                {feature.title}
-              </h3>
-
-              <p className="mt-4 text-sm leading-7 text-zinc-400">
-                {feature.description}
-              </p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-white/10 bg-white/[0.02]">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-6 py-20 md:flex-row md:items-center">
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+        <div className="grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:gap-16">
           <div>
-            <h2 className="text-3xl font-bold">
-              Ready to build with PyNest?
-            </h2>
-
-            <p className="mt-4 text-zinc-400">
-              Start with the documentation and explore the framework.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-emerald-700 dark:text-emerald-400">How the architecture fits</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">A small set of pieces with clear jobs.</h2>
+            <p className="mt-4 max-w-md text-sm leading-6 text-fd-muted-foreground">The root module assembles features. Each feature module registers its controllers and providers. The application factory discovers routes and connects the request pipeline.</p>
+            <Link href="/docs/fundamentals/overview" className="mt-5 inline-flex text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Explore core concepts →</Link>
           </div>
-
-          <Link
-            href="/docs"
-            className="shrink-0 rounded-lg bg-violet-500 px-7 py-4 font-semibold transition hover:bg-violet-400"
-          >
-            Get Started →
-          </Link>
+          <div className="overflow-hidden rounded-lg border border-fd-border">
+            <div className="grid grid-cols-[minmax(125px,.7fr)_1.3fr] border-b border-fd-border bg-fd-muted/50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[.12em] text-fd-muted-foreground"><span>Component</span><span>Responsibility</span></div>
+            {modules.map((item, index) => <div key={item.name} className={index < modules.length - 1 ? "grid grid-cols-[minmax(125px,.7fr)_1.3fr] gap-3 border-b border-fd-border px-4 py-3.5 text-sm" : "grid grid-cols-[minmax(125px,.7fr)_1.3fr] gap-3 px-4 py-3.5 text-sm"}><code className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">{item.name}</code><span className="text-fd-muted-foreground">{item.role}</span></div>)}
+            <div className="border-t border-fd-border bg-fd-muted/30 px-4 py-3 text-xs text-fd-muted-foreground">Request → middleware → guards → parameter resolution and pipes → interceptors → controller</div>
+          </div>
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-6 py-8 text-sm text-zinc-500 sm:flex-row">
-        <p>© 2026 PyNest. Open-source Python backend framework.</p>
+      <section className="border-y border-fd-border bg-fd-muted/20">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+          <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[.14em] text-emerald-700 dark:text-emerald-400">Explore PyNest</p><h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Build on the features your application needs.</h2></div>
+          <div className="mt-8 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature) => <article key={feature.title} className="border-t border-fd-border py-5">
+              <h3 className="text-base font-semibold">{feature.title}</h3>
+              <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-fd-muted-foreground">{feature.body}</p>
+              <Link href={feature.href} className="mt-3 inline-flex text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">{feature.label} →</Link>
+            </article>)}
+          </div>
+        </div>
+      </section>
 
-        <a
-          href="https://github.com/Rajugupta1234185/PyNest"
-          target="_blank"
-          rel="noreferrer"
-          className="transition hover:text-white"
-        >
-          GitHub ↗
-        </a>
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-emerald-700 dark:text-emerald-400">Familiar Python, organized by feature</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Keep HTTP details out of application services.</h2>
+            <p className="mt-4 max-w-lg text-sm leading-6 text-fd-muted-foreground">A controller receives a request and delegates work to an injected provider. PyNest discovers the controller through a module and exposes its route through the FastAPI app.</p>
+            <Link href="/docs/getting-started/first-feature" className="mt-5 inline-flex text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Build a complete feature →</Link>
+          </div>
+          <pre className="overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-5 text-xs leading-6 sm:text-sm"><code>{"from pynest import Controller, Get, Injectable, Module\n\n@Injectable()\nclass UsersService:\n    def list(self):\n        return [{\"id\": 1, \"name\": \"Ada\"}]\n\n@Controller(\"/users\")\nclass UsersController:\n    def __init__(self, users: UsersService):\n        self.users = users\n\n    @Get(\"/\")\n    def list_users(self):\n        return self.users.list()\n\n@Module(controllers=(UsersController,), providers=(UsersService,))\nclass UsersModule:\n    pass"}</code></pre>
+        </div>
+      </section>
+
+      <footer className="border-t border-fd-border">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p>PyNest is open-source software licensed under MIT.</p>
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer navigation">
+            <Link href="/docs">Documentation</Link><Link href="/docs/getting-started/installation">Installation</Link>
+            <Link href="/docs/additional-resources/contributing">Contributing</Link>
+            <a href="https://github.com/Rajugupta1234185/PyNest" target="_blank" rel="noreferrer">GitHub</a>
+            <a href="https://github.com/Rajugupta1234185/PyNest/blob/main/pynest-framework/LICENSE" target="_blank" rel="noreferrer">MIT license</a>
+          </nav>
+        </div>
       </footer>
     </main>
   );

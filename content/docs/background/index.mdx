@@ -1,0 +1,10 @@
+---
+title: Background processing
+description: Publish in-process application events and schedule recurring provider methods.
+---
+
+PyNest provides an event emitter and a scheduler module. They run inside the application process and participate in application startup and shutdown.
+
+- [Events and scheduled jobs](/docs/background/events-and-scheduling)
+
+Neither the event emitter nor the scheduler is a durable distributed queue. With multiple workers or replicas, each process may discover and run the same scheduled task. Use one scheduler process or an external job system when you need durable delivery or cluster-wide singleton execution.

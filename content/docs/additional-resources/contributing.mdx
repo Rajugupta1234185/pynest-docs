@@ -1,0 +1,22 @@
+---
+title: Contributing
+description: Set up the PyNest source repository and run its checks before proposing a change.
+---
+
+PyNest is developed in the [project repository](https://github.com/Rajugupta1234185/PyNest). The framework package uses a src layout and keeps its tests under pynest-framework/tests.
+
+## Set up the framework
+
+From the framework package directory, create a virtual environment and install the development extra in editable mode:
+
+    python -m venv .venv
+    python -m pip install -e ".[dev]"
+
+Activate the environment using the command for your shell before running the project commands.
+
+## Run the framework checks
+
+    pytest
+    python -m build
+
+The development dependencies include pytest and build. Add regression coverage for behavior changes and keep examples aligned with the public exports and generated project conventions. Open a pull request in the project repository with a concise summary and the checks you ran.

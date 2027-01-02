@@ -1,0 +1,19 @@
+---
+title: Fundamentals
+description: Learn how modules, controllers, providers, and dependency injection fit together.
+---
+
+PyNest applications are assembled from modules. A module registers controllers and providers, imports other modules, and can export selected providers to importing modules.
+
+Start with the [core concepts](/docs/fundamentals/overview), then learn [modules](/docs/fundamentals/modules), [providers and services](/docs/fundamentals/providers-services), and [dependency injection](/docs/fundamentals/dependency-injection).
+
+## Feature module shape
+
+    src/my_api/
+    ├── app_module.py
+    └── users/
+        ├── users_module.py
+        ├── users_controller.py
+        └── users_service.py
+
+This is a convention used by the generated modular project, not a required filesystem layout. PyNest discovers classes from the module graph passed to the application factory.

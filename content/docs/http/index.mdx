@@ -1,0 +1,21 @@
+---
+title: HTTP and request lifecycle
+description: Define routes and control how PyNest processes HTTP requests and responses.
+---
+
+PyNest discovers routes from controller classes registered in modules. Route decorators describe the HTTP method and path; parameter decorators bind path, query, body, header, cookie, upload, and request values.
+
+The request pipeline supports guards, parameter pipes, interceptors, middleware, and exception filters. The [request lifecycle guide](/docs/http/request-lifecycle) describes their order and scope.
+
+## Guides
+
+- [Controllers and routes](/docs/http/controllers)
+- [Request parameters](/docs/http/request-parameters)
+- [Validation](/docs/http/validation)
+- [Guards and authorization](/docs/http/guards)
+- [Pipes and interceptors](/docs/http/pipes-and-interceptors)
+- [Middleware](/docs/http/middleware)
+- [Exception filters](/docs/http/exception-filters)
+- [Responses and OpenAPI](/docs/http/responses)
+
+HTTP routes use FastAPI's request and response machinery. See [FastAPI integration](/docs/integrations/fastapi) for extending the returned app.

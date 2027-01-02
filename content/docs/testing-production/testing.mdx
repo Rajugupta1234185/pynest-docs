@@ -1,0 +1,41 @@
+---
+title: Testing PyNest applications
+description: Exercise a PyNest app with FastAPI's TestClient and isolate application dependencies.
+---
+
+PyNest returns a FastAPI application from create_fastapi_app(). FastAPI's TestClient can send HTTP requests through the registered PyNest routes and lifecycle.
+
+    # tests/test_users.py
+    from fastapi.testclient import TestClient
+
+    from my_api.app_module import AppModule
+    from pynest import Container, create_fastapi_app
+
+
+    def test_list_users():
+        app = create_fastapi_app(
+            container=Container(),
+            modules=(AppModule,),
+        )
+
+        with TestClient(app) as client:
+            response = client.get("/users/")
+
+        assert response.status_code == 200
+        assert isinstance(response.json(), list)
+
+Use the TestClient context manager when tests need startup and shutdown hooks to run. Keep external services configured for tests separate from production. For database tests, point the integration module at a disposable database and clean its records between tests.
+
+## Test providers and services directly
+
+Providers are ordinary Python classes. Unit tests can instantiate a service directly with a fake or in-memory dependency when the service's constructor accepts that dependency. The framework does not currently expose a FastAPI-style dependency_overrides mapping as a PyNest testing API.
+
+## What to cover
+
+- Route status codes, response bodies, and validation failures.
+- Guard allow and deny behavior.
+- Provider logic independently from HTTP handling.
+- Startup and shutdown when providers manage external resources.
+- WebSocket messages using the gateway protocol and a test WebSocket client.
+
+Avoid sharing mutable singleton state between tests. Use a fresh application and container when lifecycle state could leak between cases.

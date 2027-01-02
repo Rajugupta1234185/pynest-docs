@@ -1,0 +1,29 @@
+---
+title: Why PyNest?
+description: Understand what PyNest adds to FastAPI and when its structure is useful.
+---
+
+PyNest is a Python backend framework built on FastAPI. It adds a module and dependency-injection system around decorated controllers, providers, and application-wide request features.
+
+## What PyNest adds
+
+- **Feature modules** declare controllers, providers, imports, and exports.
+- **Dependency injection** resolves provider constructor dependencies and supports singleton, transient, and request scopes.
+- **HTTP decorators** describe controller routes and request parameters.
+- **Request pipeline features** include guards, pipes, interceptors, middleware, and exception filters.
+- **Optional modules** provide database, cache, rate-limit, WebSocket, event, scheduler, health, and storage capabilities.
+- **CLI generators** create projects and feature components.
+
+## When it fits
+
+PyNest is useful when an application benefits from explicit feature boundaries and shared providers. A feature can keep its routes, application logic, and module registration together as the codebase grows.
+
+FastAPI remains the underlying ASGI framework. PyNest creates and returns a FastAPI application, so FastAPI routes, middleware, and supported extensions can be added where needed. For a small service, using FastAPI directly may require less structure.
+
+The Django integration has a narrower purpose: it mounts PyNest HTTP controllers in Django URL configuration. Django continues to own the Django project, middleware, authentication, sessions, ORM, templates, and other native features. PyNest does not replace Django or provide Django Channels.
+
+## Next
+
+- [Install PyNest](/docs/getting-started/installation)
+- [Review the core concepts](/docs/fundamentals/overview)
+- [Compare the integrations](/docs/integrations)

@@ -1,9 +1,9 @@
 {
-  "title": "CLI",
+  "title": "CLI and developer tools",
   "pages": [
-    "[CLI Overview](/docs/cli)",
-    "[Project Generation](/docs/project-generation)",
-    "[Component Generators](/docs/generators)",
-    "[Available Commands](/docs/available-commands)"
+    "index",
+    "project-generation",
+    "component-generators",
+    "commands"
   ]
 }

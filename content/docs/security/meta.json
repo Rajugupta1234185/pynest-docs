@@ -1,7 +1,0 @@
-{
-  "title": "Security",
-  "pages": [
-    "[Authentication and Authorization Guidance](/docs/security)",
-    "[Guards](/docs/guards)"
-  ]
-}

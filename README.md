@@ -20,7 +20,15 @@ npm run build
 npm run lint
 ```
 
-The production build compiles the documentation and prepares the Next.js site. It currently loads the Geist font with `next/font/google`, so the build needs access to Google Fonts unless the font is changed to a local copy.
+The production build compiles the MDX guides and prepares the Next.js site. The current site uses system fonts and does not fetch Google Fonts.
+
+## Documentation structure and checks
+
+Pages live in feature directories under content/docs. Each section has a meta.json file that drives the Fumadocs sidebar. The home page is content/docs/index.mdx.
+
+Regenerate the public API export index from the sibling PyNest source checkout with npm run docs:api. This script reads the public export list in the framework source and uses Python's standard library.
+
+Check documentation routes and sidebar references with npm run docs:check-links.
 
 ## Edit documentation
 
@@ -35,15 +43,15 @@ description: A short summary for search and navigation.
 Write the guide here.
 ```
 
-Update `content/docs/meta.json` to place the page in the sidebar. Link between guides with their public paths, such as `/docs/quick-start`. The main learning path is:
+Update the relevant category `meta.json` to place the page in the sidebar. Link between guides with their public paths, such as `/docs/getting-started/quick-start`. The main learning path is:
 
-1. Introduction
+1. Why PyNest?
 2. Installation
 3. Quick start
-4. Connect features in the app module
+4. Project structure and module composition
 5. Build your first feature
 
-Advanced guides cover request lifecycle features, uploads and errors, database integrations, caching, real-time connections, scheduled jobs, and health checks.
+Other sections cover HTTP features, database integrations, WebSockets, events and scheduling, caching, deployment, Django, the CLI, and the generated public API index.
 
 ## Framework source
 

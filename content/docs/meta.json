@@ -1,22 +1,18 @@
 {
-  "title": "PyNest Documentation",
+  "title": "Documentation",
   "pages": [
     "index",
     "getting-started",
     "fundamentals",
-    "configuration",
+    "http",
     "database",
-    "websockets",
-    "task-scheduling",
-    "rate-limiting",
-    "django",
-    "events",
-    "caching",
-    "security",
-    "file-handling",
-    "health-checks",
+    "realtime",
+    "background",
+    "platform",
+    "integrations",
     "cli",
     "api-reference",
-    "advanced"
+    "testing-production",
+    "additional-resources"
   ]
 }

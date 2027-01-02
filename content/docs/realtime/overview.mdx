@@ -1,0 +1,39 @@
+---
+title: Realtime communication
+description: Choose between WebSockets, server-sent events, and in-process application events.
+---
+
+Realtime features let an application communicate without making the client repeatedly ask for updates. PyNest supports three patterns. Pick the one that matches the direction of communication and where the consumers live.
+
+| Feature | Direction | Transport | Typical use |
+| --- | --- | --- | --- |
+| WebSocket gateway | Client and server can both send messages | Persistent WebSocket connection | Chat, collaboration, live controls |
+| Server-sent events (SSE) | Server streams to the client | Long-lived HTTP response | Progress, notifications, live status |
+| `EventEmitter` | Application code publishes to application listeners | In-process function calls | Decoupling services, audit hooks, internal notifications |
+
+`EventEmitter` does not send anything to a browser by itself. A listener can choose to forward an application event through a WebSocket room or an SSE stream, but the application must implement that bridge.
+
+## WebSockets
+
+A gateway owns one WebSocket path. Each client sends JSON messages with an `event` name, and PyNest dispatches each event to a decorated handler. A handler can return data to that same client or use rooms to broadcast to other clients.
+
+- [Create and register a gateway](/docs/realtime/websockets/gateways)
+- [Define message handlers and use guards, pipes, and interceptors](/docs/realtime/websockets/messages)
+- [Group clients and broadcast with rooms](/docs/realtime/websockets/rooms)
+
+## Server-sent events
+
+SSE is a good fit when the browser only needs updates from the server. The browser uses the standard `EventSource` API; it does not send application messages on that stream. Use a normal HTTP route for client commands and SSE for the server feed when both directions are needed but a WebSocket is unnecessary.
+
+- [Stream server-sent events from a controller](/docs/realtime/server-sent-events)
+
+## Where to publish an update
+
+Call a WebSocket gateway method when a connected client should receive an immediate message. Call `EventEmitter.emit(...)` from a provider when one feature should announce a fact to other application features without depending on a transport. For SSE, have the controller return an iterable that yields events; the stream must have a source that produces updates while the request remains open.
+
+All three features are in-process. WebSocket rooms and `EventEmitter` listeners are local to one application instance, and the SSE generator runs in the serving process. With multiple server workers or replicas, use a shared broker or another distributed transport when an update must reach clients connected to different instances.
+
+## Next steps
+
+- [Event emitters and scheduled jobs](/docs/background/events-and-scheduling)
+- [Guards and access control](/docs/http/guards)

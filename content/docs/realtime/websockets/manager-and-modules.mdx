@@ -1,0 +1,249 @@
+---
+title: WebSocket manager and modules
+description: Share PyNest WebSocket connections across feature modules, send to users and rooms, and understand connection lifecycle.
+---
+
+## What the manager and module do
+
+`WebSocketManager` is an application-scoped registry and sender for sockets accepted by this PyNest process. It tracks each connection, its gateway path (namespace), an optional authenticated user ID, and room memberships. Inject it into a gateway or service to find online connections and send JSON event envelopes to users, rooms, or all connected clients.
+
+`WebSocketModule` is the dependency injection module that provides and exports the shared manager. A feature module imports `WebSocketModule` to inject the same manager instance. The module does not open a socket or define a URL. A class decorated with `@WebSocketGateway("/path")` declares the endpoint, and PyNest's FastAPI integration creates and runs its WebSocket route.
+
+The gateway lifecycle and the manager are related but separate. PyNest's gateway runtime handles the handshake, guards, frames, and handler dispatch. It automatically registers an accepted connection with the manager and removes it when it disconnects. Application code uses the manager to associate identities, manage rooms, and send server-initiated messages.
+
+## Use the shared module in feature modules
+
+The framework exports `WebSocketModule` and `WebSocketManager` from `pynest`. A feature can import that framework module directly:
+
+```python
+from pynest import Module, WebSocketModule
+
+from .chat_gateway import ChatGateway
+from .chat_service import ChatService
+
+
+@Module(
+    imports=(WebSocketModule,),
+    providers=(ChatService, ChatGateway),
+)
+class ChatModule:
+    pass
+```
+
+The `ChatGateway` must also have `@WebSocketGateway("/chat")`. Registering it as a provider lets PyNest inject `ChatService` into its constructor. PyNest discovers provider classes marked with `@WebSocketGateway` and registers their paths. The module can also register a gateway separately with `gateways=(ChatGateway,)`; use that style when the gateway is not listed as a provider.
+
+If the application wants a feature-owned module name or a single import point, wrap the framework module and re-export its manager:
+
+```python
+from pynest import (
+    Module,
+    WebSocketManager,
+    WebSocketModule as PyNestWebSocketModule,
+)
+
+
+@Module(
+    imports=(PyNestWebSocketModule,),
+    exports=(WebSocketManager,),
+)
+class AppWebSocketModule:
+    pass
+```
+
+Then have every feature that needs socket infrastructure import `AppWebSocketModule`:
+
+```python
+from pynest import Module, WebSocketManager
+
+from ..websocket.websocket_module import AppWebSocketModule
+from .chat_gateway import ChatGateway
+from .chat_service import ChatService
+
+
+@Module(
+    imports=(AppWebSocketModule,),
+    providers=(ChatService, ChatGateway),
+)
+class ChatModule:
+    pass
+```
+
+The root application imports the feature modules. It can also import `AppWebSocketModule` directly to make the application's shared realtime infrastructure explicit:
+
+```python
+@Module(imports=(AuthModule, ChatModule, AppWebSocketModule))
+class AppModule:
+    pass
+```
+
+Importing the same shared module from multiple feature modules does not create a separate manager for each feature. The container resolves the exported provider from the shared module, so services in different features use the application-scoped instance. Do not construct `WebSocketManager()` in each service or gateway; separate instances would track separate connection sets.
+
+## Inject the manager into a service
+
+Use the manager in a provider when the action that sends an event belongs to application logic or can happen outside the gateway handler:
+
+```python
+from pynest import Injectable, WebSocketManager
+
+
+@Injectable()
+class NotificationService:
+    def __init__(self, websocket_manager: WebSocketManager):
+        self.websocket_manager = websocket_manager
+
+    async def notify_user(self, user_id: str, message: str) -> int:
+        return await self.websocket_manager.emit_to_user(
+            user_id=user_id,
+            event="notification.new",
+            data={"message": message},
+            namespace="/auth",
+        )
+```
+
+Register the service as a provider in a module that imports the shared `WebSocketModule`. When another service calls `notify_user`, the manager sends to that user's currently connected `/auth` sockets. It returns the number of successful sends; it returns `0` when there are no matching live connections.
+
+## Associate authenticated users
+
+A connection starts without an application user association. Validate the client's identity during the handshake, then associate that trusted identity after the gateway is accepted. Do not accept a user ID from a client message as proof of identity.
+
+```python
+from pynest import (
+    UseGuards,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+    WebSocketManager,
+)
+
+from .auth_websocket_guard import AuthWebSocketGuard
+
+
+@WebSocketGateway("/auth")
+@UseGuards(AuthWebSocketGuard)
+class AuthGateway(WebSocketGatewayBase):
+    def __init__(self, websocket_manager: WebSocketManager):
+        self.websocket_manager = websocket_manager
+
+    async def handle_connection(self, websocket):
+        user_id = websocket.scope["myapp.authenticated_user_id"]
+        await self.websocket_manager.associate_user(websocket, user_id)
+```
+
+`AuthWebSocketGuard` should validate the bearer access token from the handshake headers (or a supported cookie) and place the verified user ID into `websocket.scope`. The framework has registered the accepted socket before it calls `handle_connection`, so `associate_user` can attach that identity to the connection. A user's multiple browser tabs or devices can each have a connection under the same user ID.
+
+## Send to users, rooms, or all connections
+
+Manager sends use the same envelope as gateway replies: `{"event": "event.name", "data": ...}`. The following methods are available on the injected `WebSocketManager`:
+
+| Method | Recipients | Notes |
+| --- | --- | --- |
+| `emit_to_user(user_id, event, data=None, namespace=None)` | All connected sockets associated with one user | Set `namespace` to limit delivery to one gateway path. |
+| `emit_to_room(room, event, data=None, namespace="/")` | Members of one room in one namespace | Returns the count of successful sends. |
+| `broadcast_to_room(room, event, data=None, namespace="/")` | Same as `emit_to_room` | Alias with broadcast wording. |
+| `broadcast_to_all(event, data=None, namespace=None)` | All tracked connections, optionally filtered by gateway path | Returns the count of successful sends. |
+| `get_connections(user_id=None, namespace=None)` | Matching connection records | Useful for online checks or connection metadata. |
+| `is_user_online(user_id, namespace=None)` | Whether a matching user connection exists | Returns a boolean. |
+| `user_connection_count(user_id)` | Number of tracked connections for the user | Counts tabs/devices separately. |
+| `join_room(connection, room, namespace=None)` / `leave_room(...)` | Add or remove one connection from a room | Gateway base helpers set the gateway namespace automatically. |
+| `get_rooms(connection)` / `get_room_members(room, namespace="/")` | Room membership information | Returns immutable sets. |
+| `leave_all_rooms(connection)` / `disconnect(connection)` | Remove memberships or unregister a connection | The runtime handles normal disconnect cleanup. |
+
+`connection` arguments can be the connected WebSocket object or a connection ID returned by `register_connection`. Normal gateway code does not need to call `register_connection` or `disconnect`; PyNest does that as the connection lifecycle runs. `WebSocketManager` also serializes writes per connection and removes a connection if sending fails.
+
+For room operations inside a gateway, inherit from `WebSocketGatewayBase`. The runtime binds the shared manager and the gateway's path to that gateway instance:
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    SubscribeMessage,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+)
+
+
+@WebSocketGateway("/chat")
+class ChatGateway(WebSocketGatewayBase):
+    @SubscribeMessage("join_room")
+    async def join_room_message(self, body=MessageBody(), client=ConnectedSocket()):
+        room = body["room"]
+        await self.join_room(client, room)
+        return {"event": "room.joined", "data": {"room": room}}
+```
+
+Always check that the authenticated client is allowed to enter the requested room before joining it.
+
+## Feature-to-feature example
+
+A gateway handles a client command and delegates the work to a service. The service uses the shared manager to notify all clients in the room. The gateway then returns a separate acknowledgement to the client that sent the command:
+
+```python
+from pynest import Injectable, WebSocketManager
+
+
+@Injectable()
+class ChatService:
+    def __init__(self, websocket_manager: WebSocketManager):
+        self.websocket_manager = websocket_manager
+
+    async def send_message(self, room: str, message: str) -> int:
+        return await self.websocket_manager.emit_to_room(
+            room=room,
+            event="chat.message",
+            data={"message": message},
+            namespace="/chat",
+        )
+```
+
+```python
+from pynest import (
+    ConnectedSocket,
+    MessageBody,
+    SubscribeMessage,
+    WebSocketGateway,
+    WebSocketGatewayBase,
+)
+
+from .chat_service import ChatService
+
+
+@WebSocketGateway("/chat")
+class ChatGateway(WebSocketGatewayBase):
+    def __init__(self, chat_service: ChatService):
+        self.chat_service = chat_service
+
+    @SubscribeMessage("join_room")
+    async def join_room_message(self, body=MessageBody(), client=ConnectedSocket()):
+        room = body["room"]
+        await self.join_room(client, room)
+        return {"event": "room.joined", "data": {"room": room}}
+
+    @SubscribeMessage("send_message")
+    async def send_message(self, body=MessageBody()):
+        delivered = await self.chat_service.send_message(
+            body["room"], body["message"]
+        )
+        return {
+            "event": "chat.message.sent",
+            "data": {"room": body["room"], "delivered": delivered},
+        }
+```
+
+Clients joined to the `/chat` room receive `chat.message`. The sender receives `chat.message.sent` as a handler acknowledgement. These are different sends: the first is initiated by `ChatService` through the manager, and the second is the handler's return value.
+
+## Connection lifecycle
+
+1. PyNest discovers registered `@WebSocketGateway` classes from the root module tree and creates their ASGI routes.
+2. A client begins an HTTP Upgrade handshake to a gateway path, such as `/auth`. The gateway's connection guards can inspect headers and cookies before the socket is accepted.
+3. If the guards allow it, PyNest accepts the WebSocket and registers it with the application's shared `WebSocketManager`, using the gateway path as its namespace.
+4. PyNest calls `handle_connection(websocket)`. The gateway can perform connection setup or associate a previously authenticated user.
+5. For each JSON frame, PyNest uses its `event` field to find a `@SubscribeMessage` handler and injects `data` through `MessageBody()` and the socket through `ConnectedSocket()`.
+6. A non-`None` handler return value is sent to that client. Services can independently send events with `emit_to_user`, `emit_to_room`, or `broadcast_to_all`.
+7. When the client disconnects, PyNest calls `handle_disconnect(websocket)` and removes that connection from the manager and its rooms.
+
+A denied handshake never reaches `handle_connection`. A guard attached to a gateway controls the connection handshake; a guard attached to a message handler controls that event. Framework guards marked for per-message use, such as the rate-limit guard, also run for each incoming message.
+
+## Process boundary
+
+The manager's connection and room registries live in memory in one application process. A second Uvicorn worker or another app server has its own manager and cannot see the first process's sockets. Redis-backed rate limiting does not change this WebSocket behavior. To send across multiple app servers, use a shared pub/sub broker or another message bus: publish the event centrally, then have each app process deliver it through its own local `WebSocketManager`. The manager itself is not a distributed broker or durable message queue.
+
+For a working application layout and Postman steps, see the [WebSockets overview](/docs/realtime/websockets). For room behavior, see [rooms and broadcasts](/docs/realtime/websockets/rooms).

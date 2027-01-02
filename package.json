@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "docs:api": "python scripts/generate-api-reference.py",
+    "docs:check-links": "node scripts/check-doc-links.mjs",
+    "docs:check-routes": "node scripts/check-built-routes.mjs"
   },
   "dependencies": {
     "@types/mdx": "^2.0.14",

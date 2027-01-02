@@ -1,10 +1,12 @@
 {
-  "title": "Getting Started",
+  "title": "Getting started",
   "pages": [
-    "[Introduction](/docs/index)",
-    "[Installation](/docs/installation)",
-    "[Quick Start](/docs/quick-start)",
-    "[Project Structure](/docs/project-structure)",
-    "[First Application](/docs/build-first-feature)"
+    "index",
+    "why-pynest",
+    "installation",
+    "quick-start",
+    "project-structure",
+    "application-composition",
+    "first-feature"
   ]
 }

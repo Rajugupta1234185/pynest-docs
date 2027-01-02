@@ -1,0 +1,4 @@
+{
+  "title": "WebSockets",
+  "pages": ["gateways", "manager-and-modules", "messages", "rooms", "rate-limiting", "redis-adapter", "playground"]
+}

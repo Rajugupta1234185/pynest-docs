@@ -1,6 +1,0 @@
-{
-  "title": "Caching",
-  "pages": [
-    "[Redis Cache](/docs/cache-rate-limiting)"
-  ]
-}

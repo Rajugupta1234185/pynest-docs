@@ -1,0 +1,25 @@
+---
+title: Production considerations
+description: Plan resource lifecycle, worker boundaries, secrets, and health checks before deployment.
+---
+
+PyNest builds on FastAPI and ASGI. Choose an ASGI server and deployment configuration appropriate to your application; the framework does not prescribe a hosting provider.
+
+## Worker and replica boundaries
+
+Several features are process-local unless configured with shared storage:
+
+- In-memory rate limits are separate in each process. Use Redis-backed storage when counters must be shared.
+- In-memory WebSocket managers and rooms only know connections held by that process. Use the Redis WebSocket adapter for cross-instance broadcasts.
+- Event listeners and scheduled jobs are discovered in each app process. A multi-worker deployment can run the same scheduled task more than once.
+- Singleton providers are singleton within an application container, not across processes.
+
+## Configuration and lifecycle
+
+Keep credentials and environment-specific values outside source control. Register database, Redis, cache, and scheduler modules in the application module graph so their lifecycle hooks can initialize and close resources. Confirm the process manager gives the ASGI app an opportunity to shut down cleanly.
+
+## Operational checks
+
+Use the [health module](/docs/platform/health-storage) for health indicators that you explicitly register. Add application-level checks for dependencies that matter to your service. Avoid returning credentials, connection strings, or raw driver errors from health endpoints.
+
+For security guidance, see [Security](/docs/testing-production/security). For running controllers inside Django, see [Django deployment](/docs/integrations/django/deployment).

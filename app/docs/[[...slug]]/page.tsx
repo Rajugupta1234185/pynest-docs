@@ -9,6 +9,24 @@ import {
     DocsPage,
 } from "fumadocs-ui/layouts/docs/page";
 
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ slug?: string[] }>;
+}) {
+    const { slug = [] } = await params;
+    const page = source.getPage(slug);
+
+    if (!page) {
+        return {};
+    }
+
+    return {
+        title: page.data.title,
+        description: page.data.description,
+    };
+}
+
 export function generateStaticParams() {
     return source.generateParams();
 }
@@ -40,20 +58,13 @@ async function DocsContent({
 
     return (
         <DocsPage toc={toc}>
-            <header className="relative mb-10 border-b border-fd-border pb-8 pt-4">
-                <div className="mb-4 flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-violet-500" />
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-500">
-                        PyNest Documentation
-                    </span>
-                </div>
-
-                <h1 className="text-3xl font-bold tracking-tight text-fd-foreground sm:text-4xl lg:text-5xl">
+            <header className="relative mb-8 border-b border-fd-border pb-7 pt-2">
+                <h1 className="text-3xl font-semibold tracking-tight text-fd-foreground sm:text-4xl">
                     {page.data.title}
                 </h1>
 
                 {page.data.description && (
-                    <p className="mt-4 max-w-2xl text-base leading-7 text-fd-muted-foreground sm:text-lg">
+                    <p className="mt-3 max-w-2xl text-base leading-7 text-fd-muted-foreground">
                         {page.data.description}
                     </p>
                 )}
